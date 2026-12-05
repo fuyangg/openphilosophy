@@ -141,7 +141,7 @@ cargo install cargo-audit --locked
 cargo audit
 ```
 
-CI runs both examples and exercises a two-session Casson workflow over MCP. Tests cover persistence, rejected overwrites, reference integrity, rollback, concurrent connections, pagination, and malformed input.
+CI runs both examples and exercises MCP workflows, including a two-session Casson check and two longer investigations across eleven sessions. See the [record model validation report](docs/validation.md). Tests cover persistence, rejected overwrites, reference integrity, rollback, concurrent connections, pagination, and malformed input.
 
 The project's crates forbid unsafe Rust; dependencies may use it internally. Database triggers prevent accidental overwrites, but people with write access to the database file can change it. `author` is a caller-supplied label. Manage file permissions and backups accordingly.
 
@@ -149,7 +149,7 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 
 - [x] Rust library, local SQLite storage, and JSON CLI
 - [x] Runnable debugging and Casson invariant examples
-- [ ] Validate the record model through longer investigations
+- [x] [Validate the record model through longer investigations](docs/validation.md)
 - [ ] Add explicit export and migration tools
 - [x] Case discovery, write retries, TypeScript client, and local stdio MCP
 - [ ] Add full-text search within a Case
