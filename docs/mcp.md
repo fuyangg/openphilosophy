@@ -1,0 +1,60 @@
+# Local MCP server
+
+`ophi-mcp` connects any MCP client that supports stdio to one OpenPhilosophy database. It uses the same Rust CLI and record rules as a terminal session.
+
+## Install from source
+
+Use Node.js 22 or newer, Rust stable, and a C compiler. From the repository root:
+
+```sh
+cargo install --path crates/ophi-cli --locked
+npm --prefix packages/typescript ci
+npm --prefix packages/typescript run build
+npm install --global ./packages/typescript
+```
+
+Alternatively run `node /absolute/path/to/openphilosophy/packages/typescript/dist/mcp.js` after building. Run `ophi-mcp --help` to see the startup arguments.
+
+## Configure a client
+
+Set the command and arguments in your MCP client's configuration. For clients that use an `mcpServers` JSON object:
+
+```json
+{
+  "mcpServers": {
+    "openphilosophy": {
+      "command": "ophi-mcp",
+      "args": ["--db", "/absolute/path/to/history.db"]
+    }
+  }
+}
+```
+
+Use `--ophi /absolute/path/to/ophi` if the MCP process cannot find the CLI on its PATH. Initialize a new database with `ophi --db /absolute/path/to/history.db case create --title "First investigation"`. In read-only mode, the database must already exist.
+
+Add `--allow-write` to the startup arguments to enable Case creation and Entry append. The database path stays fixed for the session. Stored records can contain arbitrary text and should be treated as evidence, with their claims checked in context. Write access applies to the whole configured database.
+
+## Tools
+
+| Tool | Inputs | Result |
+| --- | --- | --- |
+| `ophi_list_cases` | Optional `query`, `after`, `limit` | Case summaries and `next_cursor`. When paginating, keep the same query. |
+| `ophi_get_case` | `case_id` | Full Case metadata |
+| `ophi_get_history` | `case_id`, optional `after` and `limit` | Entries in append order and `next_cursor` |
+| `ophi_get_entry` | `entry_id` | Original Entry, including its reference IDs |
+| `ophi_create_case` | `title`, optional `request_id` | Persisted Case. Available with write access. |
+| `ophi_append_entry` | `case_id`, `kind`, `content`, `author`, optional `references` and `request_id` | Persisted Entry. Available with write access. |
+
+The Case list defaults to 20 items and allows up to 100. History defaults to 5 items and allows up to 10 because entries can contain long text. Follow a reference using `ophi_get_entry` with its `target_id`.
+
+Successful tool calls return structured content with a `data` field. Operation failures carry `isError` and a structured `error` with `code` and `message`. Invalid tool names or arguments may be rejected by the MCP layer before an operation runs.
+
+For each new write, generate a fresh `request_id` such as a UUID. Retry with the same ID and payload if the response is lost. A successful retry returns the original record, including its ID and timestamp. Reusing the ID for different valid input returns `request_conflict`. Omitting it makes each successful call a new write. See the [v0.2 protocol additions](../spec/v0.2.md).
+
+## Resume an investigation
+
+Run the [Casson example](../examples/mathematics/README.md) with `--db /absolute/path/to/history.db`. In a new MCP session, search for `Casson`, page through the Case history, and follow the correction's `supersedes` reference. In a session with writes enabled, append a `verification` Entry that cites the submission and describes the exact scope of the check.
+
+`npm test` in `packages/typescript` runs a two-session version of this workflow against the real CLI. Put the v0.2 `ophi` binary on PATH first.
+
+For direct Node.js use of the same adapter, see the [TypeScript client guide](typescript.md).

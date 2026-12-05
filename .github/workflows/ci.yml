@@ -17,6 +17,12 @@ jobs:
       - run: cargo build --bin ophi --locked
       - run: PATH="$PWD/target/debug:$PATH" python3 examples/debugging/demo.py
       - run: PATH="$PWD/target/debug:$PATH" python3 examples/mathematics/casson_invariant.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: npm --prefix packages/typescript ci
+      - run: PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test
+      - run: npm --prefix packages/typescript audit --audit-level=high
   audit:
     runs-on: ubuntu-latest
     steps:

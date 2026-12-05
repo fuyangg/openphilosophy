@@ -75,12 +75,15 @@ A `verification` Entry is a caller's statement about a check. Core does not prom
 
 ## Continue in a later session
 
-Replace placeholders with the IDs printed by the run:
+Find the Case by title, then replace the placeholders with the relevant IDs:
 
 ```bash
+ophi --db ./casson.db case list --query Casson
 ophi --db ./casson.db case history <case-id> --limit 2
 ophi --db ./casson.db entry get <failed-attempt-id>
 ophi --db ./casson.db entry get <submitted-entry-id>
 ```
 
 Use this pattern for other investigations: state the assumptions, preserve unsuccessful work, append corrections with references, and describe exactly what any independent check establishes.
+
+The [local MCP guide](../../docs/mcp.md) shows how to continue from an agent. CI exercises a second MCP session that starts with the keyword alone and verifies that retrying a write results in only one new Entry.

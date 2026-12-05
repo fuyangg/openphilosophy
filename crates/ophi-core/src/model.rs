@@ -61,6 +61,21 @@ pub struct HistoryPage {
     pub next_cursor: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaseSummary {
+    pub id: String,
+    pub title: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CasePage {
+    pub cases: Vec<CaseSummary>,
+    pub next_cursor: Option<String>,
+}
+
 pub(crate) fn bounded(value: &str, name: &str, max: usize) -> Result<(), Error> {
     if value.trim().is_empty() || value.len() > max {
         return Err(Error::Validation(format!(

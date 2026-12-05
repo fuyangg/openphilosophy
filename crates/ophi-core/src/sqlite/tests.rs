@@ -283,3 +283,81 @@ fn concurrent_connections_preserve_all_appends_and_references() {
     }
     assert_eq!(db.history(&case.id, None, 100).unwrap().entries.len(), 41);
 }
+
+#[test]
+fn legacy_database_is_readable_without_migration_and_keeps_history_on_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("legacy.db");
+    let case = Case::create(NewCase {
+        title: "Casson history".into(),
+    })
+    .unwrap();
+    let original = Entry::create(request(&case.id)).unwrap();
+    {
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(SCHEMA).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        conn.execute(
+            "INSERT INTO cases VALUES (?1, ?2)",
+            params![case.id, encode(&case).unwrap()],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO entries(id, case_id, record) VALUES (?1, ?2, ?3)",
+            params![original.id, case.id, encode(&original).unwrap()],
+        )
+        .unwrap();
+    }
+    {
+        let repo = SqliteRepository::open_read_only(&path).unwrap();
+        assert_eq!(
+            repo.list_cases(Some("casson"), None, 1).unwrap().cases[0].id,
+            case.id
+        );
+        assert_eq!(repo.get(&original.id).unwrap(), Some(original.clone()));
+        let version: i64 = repo
+            .connection
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, 1);
+    }
+    let mut repo = SqliteRepository::open(&path).unwrap();
+    let new_entry = repo
+        .append_with_request_id(request(&case.id), Some("migration-check"))
+        .unwrap();
+    assert_eq!(
+        repo.history(&case.id, None, 10).unwrap().entries,
+        vec![original, new_entry]
+    );
+    let version: i64 = repo
+        .connection
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 2);
+}
+
+#[test]
+fn failed_write_does_not_reserve_the_request_id() {
+    let mut repo = SqliteRepository::open(":memory:").unwrap();
+    let case = repo
+        .create_case(NewCase {
+            title: "Failed request".into(),
+        })
+        .unwrap();
+    let mut invalid = request(&case.id);
+    invalid.references.push(Reference {
+        target_id: uuid::Uuid::new_v4().to_string(),
+        relation: "checks".into(),
+    });
+    assert!(matches!(
+        repo.append_with_request_id(invalid, Some("retry")),
+        Err(Error::InvalidReference(_))
+    ));
+    let saved = repo
+        .append_with_request_id(request(&case.id), Some("retry"))
+        .unwrap();
+    assert_eq!(
+        repo.history(&case.id, None, 10).unwrap().entries,
+        vec![saved]
+    );
+}

@@ -132,6 +132,13 @@
           "minLength": 1,
           "maxLength": 512,
           "pattern": "\\S"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S",
+          "description": "Optional v0.2 write retry ID. The UTF-8 byte limit is enforced by Core."
         }
       },
       "required": [
@@ -172,6 +179,13 @@
           "minLength": 1,
           "maxLength": 256,
           "pattern": "\\S"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "\\S",
+          "description": "Optional v0.2 write retry ID. The UTF-8 byte limit is enforced by Core."
         }
       },
       "required": [

@@ -8,6 +8,8 @@ pub enum Error {
     NotFound { entity: &'static str, id: String },
     #[error("reference target must exist in the same Case: {0}")]
     InvalidReference(String),
+    #[error("request_id already belongs to a different write")]
+    RequestConflict,
     #[error("unsupported database schema version: {0}")]
     UnsupportedSchema(i64),
     #[error("storage error: {0}")]
@@ -22,6 +24,7 @@ impl Error {
             Self::Validation(_) | Self::Json(_) => "invalid_input",
             Self::NotFound { .. } => "not_found",
             Self::InvalidReference(_) => "invalid_reference",
+            Self::RequestConflict => "request_conflict",
             Self::UnsupportedSchema(_) => "unsupported_schema",
             Self::Storage(_) => "storage_error",
         }

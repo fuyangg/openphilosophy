@@ -5,3 +5,6 @@
 *.db-wal
 .env
 .DS_Store
+
+/packages/typescript/node_modules/
+/packages/typescript/dist/

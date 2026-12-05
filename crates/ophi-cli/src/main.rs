@@ -2,7 +2,7 @@
 
 use clap::{Parser, Subcommand};
 use ophi_core::{Error, MAX_RECORD_BYTES, NewCase, NewEntry, Repository, SqliteRepository};
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{
     io::{self, Read},
@@ -19,6 +19,9 @@ use std::{
 struct Cli {
     #[arg(long, global = true, default_value = "ophi.db")]
     db: PathBuf,
+    /// Open an existing database without creating or migrating it.
+    #[arg(long, global = true)]
+    read_only: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -41,6 +44,18 @@ enum CaseCommand {
     Create {
         #[arg(long)]
         title: Option<String>,
+        /// Retry identifier for --title. JSON requests supply request_id directly.
+        #[arg(long, requires = "title")]
+        request_id: Option<String>,
+    },
+    /// Find Cases by literal title substring.
+    List {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        after: Option<String>,
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
     },
     Get {
         id: String,
@@ -76,31 +91,91 @@ fn input<T: DeserializeOwned>() -> Result<T, Error> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateCaseRequest {
+    title: String,
+    request_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AppendEntryRequest {
+    case_id: String,
+    kind: String,
+    content: String,
+    author: String,
+    #[serde(default)]
+    references: Vec<ophi_core::Reference>,
+    request_id: Option<String>,
+}
+
+fn require_writable(read_only: bool) -> Result<(), Error> {
+    if read_only {
+        return Err(Error::Validation(
+            "write commands are unavailable in read-only mode".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn run(cli: Cli) -> Result<Value, Error> {
     // Parse write requests before opening or initializing the database.
     match cli.command {
         Command::Case {
-            command: CaseCommand::Create { title },
+            command: CaseCommand::Create { title, request_id },
         } => {
+            require_writable(cli.read_only)?;
             let request = match title {
-                Some(title) => NewCase { title },
+                Some(title) => CreateCaseRequest { title, request_id },
                 None => input()?,
             };
             Ok(serde_json::to_value(
-                SqliteRepository::open(cli.db)?.create_case(request)?,
+                SqliteRepository::open(cli.db)?.create_case_with_request_id(
+                    NewCase {
+                        title: request.title,
+                    },
+                    request.request_id.as_deref(),
+                )?,
             )?)
         }
         Command::Entry {
             command: EntryCommand::Append,
         } => {
-            let request: NewEntry = input()?;
+            require_writable(cli.read_only)?;
+            let request: AppendEntryRequest = input()?;
             Ok(serde_json::to_value(
-                SqliteRepository::open(cli.db)?.append(request)?,
+                SqliteRepository::open(cli.db)?.append_with_request_id(
+                    NewEntry {
+                        case_id: request.case_id,
+                        kind: request.kind,
+                        content: request.content,
+                        author: request.author,
+                        references: request.references,
+                    },
+                    request.request_id.as_deref(),
+                )?,
             )?)
         }
         command => {
-            let repo = SqliteRepository::open(cli.db)?;
+            let repo = if cli.read_only {
+                SqliteRepository::open_read_only(cli.db)?
+            } else {
+                SqliteRepository::open(cli.db)?
+            };
             match command {
+                Command::Case {
+                    command:
+                        CaseCommand::List {
+                            query,
+                            after,
+                            limit,
+                        },
+                } => Ok(serde_json::to_value(repo.list_cases(
+                    query.as_deref(),
+                    after.as_deref(),
+                    limit,
+                )?)?),
                 Command::Case {
                     command: CaseCommand::Get { id },
                 } => Ok(serde_json::to_value(

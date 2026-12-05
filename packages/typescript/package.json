@@ -1,0 +1,29 @@
+{
+  "name": "openphilosophy",
+  "version": "0.2.0",
+  "description": "TypeScript client and local stdio MCP server for OpenPhilosophy",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "ophi-mcp": "./dist/mcp.js" },
+  "exports": { ".": { "types": "./dist/client.d.ts", "default": "./dist/client.js" } },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fuyangg/openphilosophy.git",
+    "directory": "packages/typescript"
+  }
+}

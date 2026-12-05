@@ -12,6 +12,14 @@ cargo install --path crates/ophi-cli --locked
 
 For development, `cargo run --bin ophi -- --help` runs the same CLI without installing it.
 
+## Find a Case from an earlier session
+
+```bash
+ophi --db ./ophi.db --read-only case list --query Casson --limit 20
+```
+
+Each result contains `id`, `title`, and `created_at`. Use `data.next_cursor` as `--after` with the same query for the next page. Search matches a literal substring and ignores ASCII letter case. Use `--read-only` when the database already exists and you want to avoid creation or migration.
+
 ## Create and retrieve a Case
 
 ```bash
@@ -79,18 +87,29 @@ ophi --db ./ophi.db case history <case-id> --limit 2 --after <next-cursor>
 
 Results follow append order, not timestamp order. Cursors belong to the original Case and database. See the [protocol specification](../spec/v0.1.md) for pagination behavior when new records arrive.
 
+## Retry a write after a lost response
+
+Provide the optional `request_id` in a Case or Entry JSON request, or pass `--request-id` with `case create --title`. Retry with the same ID and input. The CLI returns the original record. Reusing the ID with different input returns `request_conflict`.
+
+```bash
+request_id="$(uuidgen)"
+ophi --db ./ophi.db case create --title "Investigate a conjecture" --request-id "$request_id"
+```
+
+Save the generated ID along with the payload if you plan to retry this command. The [v0.2 protocol](../spec/v0.2.md) documents matching and database migration.
+
 ## Use the JSON interface
 
 Successful commands write one JSON line to stdout with `protocol_version: 1` and a `data` field. Failures write a structured `error` to stderr and return a nonzero exit code. Help and version output are plain text.
 
 A subprocess integration should pass JSON through stdin, parse stdout only on success, and inspect stderr and the exit code on failure. It should use an argument array rather than building a shell command from user input.
 
-There is no TypeScript SDK yet. The CLI protocol is the intended first integration boundary. The [Casson invariant example](../examples/mathematics/casson_invariant.py) demonstrates this using Python's standard library.
+The [TypeScript client](typescript.md) and [local MCP server](mcp.md) use this interface. The [Casson invariant example](../examples/mathematics/casson_invariant.py) also demonstrates it using Python's standard library.
 
 ## Storage and limits
 
 Each write is atomic. Multiple local processes may use the same database; SQLite serializes writes and waits up to five seconds for a lock. The CLI exposes no update or delete operation.
 
-Requests and serialized records are each limited to 1 MiB. Unknown JSON fields are rejected. Field lengths, reference counts, error codes, and schema versions are specified in [v0.1](../spec/v0.1.md).
+Requests and serialized records are each limited to 1 MiB. Unknown JSON fields are rejected. Field lengths, reference counts, error codes, and schema versions are specified in the [base protocol](../spec/v0.1.md) and its [v0.2 additions](../spec/v0.2.md).
 
-Keep the database file and its IDs for later sessions. Use SQLite-aware backups or close all writers before copying the database. JSON export/import and migration commands are not yet available.
+Keep the database file and its IDs for later sessions. Use SQLite-aware backups or close all writers before copying the database. The v0.2 CLI upgrades older databases automatically when opening them in writable mode. JSON export and import are planned.

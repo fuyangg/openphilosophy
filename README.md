@@ -6,7 +6,7 @@
   <a href="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml"><img src="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-86efac?labelColor=17252a" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/core-Rust-f5b98b?labelColor=17252a" alt="Rust core" />
-  <img src="https://img.shields.io/badge/status-v0.1_preview-a5b4fc?labelColor=17252a" alt="v0.1 development preview" />
+  <img src="https://img.shields.io/badge/status-v0.2_preview-a5b4fc?labelColor=17252a" alt="v0.2 development preview" />
 </p>
 
 <p align="center">
@@ -17,6 +17,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/cli.md">CLI guide</a> ·
+  <a href="docs/mcp.md">MCP setup</a> ·
   <a href="examples/mathematics/README.md">Casson invariant example</a> ·
   <a href="spec/v0.1.md">Specification</a>
 </p>
@@ -34,7 +35,7 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 | **Local-first** | SQLite transactions keep each write atomic in a local database. |
 | **Model-agnostic** | Open entry kinds and a JSON CLI work with human or agent workflows. |
 
-**Development preview:** Rust Core, SQLite storage, and the CLI are implemented. TypeScript SDK, MCP, REST API, and Web UI are planned.
+**v0.2 development preview.** Discover Cases by title and resume them from the CLI, a TypeScript client, or a local MCP session.
 
 ## Quick start
 
@@ -67,15 +68,20 @@ ophi --db ./ophi.db entry append <<'JSON'
 JSON
 ```
 
-Open another terminal or return in a later session with the same database file:
+Open another terminal or return in a later session with the same database file. Search by title to recover the Case ID:
 
 ```bash
+ophi --db ./ophi.db case list --query timeouts
 ophi --db ./ophi.db entry get <entry-id>
 ophi --db ./ophi.db case history <case-id> --limit 100
 ```
 
 To revise a finding, append a new entry with a reference such as
 `{"target_id":"<old-entry-id>","relation":"supersedes"}`. The original stays intact.
+
+## Connect an agent
+
+The local stdio server exposes four read tools for finding Cases and following records. Start it with `--allow-write` to enable Case creation and Entry append. Use a `request_id` to retry a write without creating a duplicate. See the [MCP setup guide](docs/mcp.md) and [TypeScript client guide](docs/typescript.md).
 
 ## Try an exploration
 
@@ -101,7 +107,10 @@ Both examples use Python 3's standard library and start a new CLI process for ev
 
 ```mermaid
 flowchart LR
-    A[Human or agent] -->|JSON stdin / stdout| B[ophi CLI]
+    A[Agent] -->|MCP over stdio| M[ophi-mcp]
+    M --> T[TypeScript client]
+    T -->|JSON stdin / stdout| B[ophi CLI]
+    H[Human] --> B
     B --> C[Rust Core]
     C -->|Repository interface| D[(Local SQLite)]
 ```
@@ -110,12 +119,13 @@ flowchart LR
 | --- | --- |
 | [`crates/ophi-core`](crates/ophi-core) | Records, validation, references, and transactional persistence |
 | [`crates/ophi-cli`](crates/ophi-cli) | Command parsing and the versioned JSON interface |
+| [`packages/typescript`](packages/typescript) | Typed CLI client and stdio MCP server |
 | [`spec`](spec) | Record semantics and the public JSON Schema |
 | [`examples`](examples) | Runnable investigations |
 
 Core generates IDs and UTC timestamps. References must target existing entries in the same Case. History follows append order. Input is strict JSON with a 1 MiB request and record limit. Entry kinds do not imply truth: `proof_submitted` never automatically becomes `verified`.
 
-Read the [CLI guide](docs/cli.md), [history and protocol specification](spec/v0.1.md), and [record schema](spec/record.schema.json) for details.
+Read the [CLI guide](docs/cli.md), [history and protocol specification](spec/v0.1.md), [v0.2 additions](spec/v0.2.md), and [record schema](spec/record.schema.json) for details.
 
 ## Development
 
@@ -124,12 +134,14 @@ cargo fmt --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --bin ophi --locked
+npm --prefix packages/typescript ci
+PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test
 PATH="$PWD/target/debug:$PATH" python3 examples/mathematics/casson_invariant.py
 cargo install cargo-audit --locked
 cargo audit
 ```
 
-CI also runs both examples. Tests cover persistence, rejected overwrites, reference integrity, rollback, concurrent connections, pagination, and malformed input.
+CI runs both examples and exercises a two-session Casson workflow over MCP. Tests cover persistence, rejected overwrites, reference integrity, rollback, concurrent connections, pagination, and malformed input.
 
 The project's crates forbid unsafe Rust; dependencies may use it internally. Database triggers prevent accidental overwrites, but people with write access to the database file can change it. `author` is a caller-supplied label. Manage file permissions and backups accordingly.
 
@@ -139,8 +151,9 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 - [x] Runnable debugging and Casson invariant examples
 - [ ] Validate the record model through longer investigations
 - [ ] Add explicit export and migration tools
-- [ ] Add a TypeScript SDK over the CLI protocol
-- [ ] Explore MCP and shared agent workflows
+- [x] Case discovery, write retries, TypeScript client, and local stdio MCP
+- [ ] Add full-text search within a Case
+- [ ] Explore authenticated shared agent workflows
 
 Feedback from real investigations is welcome in [Issues](https://github.com/fuyangg/openphilosophy/issues). Include the command, expected behavior, and a small reproducible example.
 
