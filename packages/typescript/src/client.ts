@@ -2,10 +2,15 @@ import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { z } from "zod";
 import {
-  caseList, casePage, caseRecord, entryRecord, historyPage, historyQuery, id, newCase, newEntry,
+  caseList, casePage, caseRecord, caseStatus, caseWithStatus, entryRecord, historyPage,
+  historyQuery, id, newCase, newEntry, publishedStatus, publishStatus,
 } from "./schema.js";
 
 export type Case = z.infer<typeof caseRecord>;
+export type CaseStatus = z.infer<typeof caseStatus>;
+export type CaseWithStatus = z.infer<typeof caseWithStatus>;
+export type PublishStatus = z.infer<typeof publishStatus>;
+export type PublishedStatus = z.infer<typeof publishedStatus>;
 export type CasePage = z.infer<typeof casePage>;
 export type Entry = z.infer<typeof entryRecord>;
 export type HistoryPage = z.infer<typeof historyPage>;
@@ -73,10 +78,15 @@ export class OphiClient {
     return this.#run(["case", "get", parse(id, caseId)], caseRecord);
   }
 
+  async getCaseWithStatus(caseId: string): Promise<CaseWithStatus> {
+    return this.#run(["case", "get", parse(id, caseId), "--include-status"], caseWithStatus);
+  }
+
   async getHistory(options: HistoryQuery): Promise<HistoryPage> {
-    const { case_id, after, limit = 10 } = parse(historyQuery, options);
+    const { case_id, after, limit = 10, order } = parse(historyQuery, options);
     const args = ["case", "history", case_id, `--limit=${limit}`];
     if (after !== undefined) args.push(`--after=${after}`);
+    if (order !== undefined) args.push(`--order=${order.replace("_", "-")}`);
     return this.#run(args, historyPage);
   }
 
@@ -92,6 +102,11 @@ export class OphiClient {
   async appendEntry(input: NewEntry): Promise<Entry> {
     this.#requireWrite();
     return this.#run(["entry", "append"], entryRecord, parse(newEntry, input));
+  }
+
+  async publishStatus(input: PublishStatus): Promise<PublishedStatus> {
+    this.#requireWrite();
+    return this.#run(["case", "publish-status"], publishedStatus, parse(publishStatus, input));
   }
 
   #requireWrite(): void {

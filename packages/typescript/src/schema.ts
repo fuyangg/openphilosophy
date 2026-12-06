@@ -23,6 +23,26 @@ export const caseSummary = z.strictObject({
   created_at: z.string(),
 });
 export const caseRecord = caseSummary.extend({ schema_version: z.literal(1) });
+const statusItems = z.array(z.strictObject({
+  text: z.string().min(1).max(1000),
+  entry_ids: z.array(id).min(1).max(128),
+})).max(20);
+export const caseStatus = z.strictObject({
+  conclusions: statusItems,
+  completed: statusItems,
+  open_items: statusItems,
+});
+export const publishStatus = z.strictObject({
+  case_id: id,
+  author: z.string().min(1).max(256),
+  status: caseStatus,
+  request_id: requestId,
+});
+export const publishedStatus = caseStatus.extend({ entry_id: id, created_at: z.string() });
+export const caseWithStatus = caseRecord.extend({
+  current_status: publishedStatus.nullable(),
+  has_newer_entries: z.boolean(),
+});
 export const entryRecord = newEntry.omit({ request_id: true }).extend({
   id,
   references: z.array(reference),
@@ -33,7 +53,7 @@ export const casePage = z.strictObject({
   cases: z.array(caseSummary),
   next_cursor: id.nullable(),
 });
-export const historyCursor = z.string().regex(/^[1-9][0-9]{0,18}$/);
+export const historyCursor = z.string().regex(/^(?:newest:)?[1-9][0-9]{0,18}$/);
 export const historyPage = z.strictObject({
   entries: z.array(entryRecord),
   next_cursor: historyCursor.nullable(),
@@ -48,4 +68,5 @@ export const historyQuery = z.strictObject({
   case_id: id,
   after: historyCursor.optional(),
   limit: z.number().int().min(1).max(1000).optional(),
+  order: z.enum(["oldest_first", "newest_first"]).optional(),
 });

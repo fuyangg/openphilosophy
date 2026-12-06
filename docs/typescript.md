@@ -36,4 +36,6 @@ console.log(await client.getEntry(entry.id));
 
 Keep the request and its `request_id` to retry after a lost response. The client defaults to read-only mode. Set `executable` if `ophi` is outside PATH. Methods also include `listCases`, `getCase`, and `getHistory`. List and history return `next_cursor`, which you pass back as `after` for the same query or Case.
 
+Use `getCaseWithStatus(caseId)` to retrieve the latest published status and `has_newer_entries`. In write-enabled clients, `publishStatus` accepts the same payload as the MCP tool. Set `order: "newest_first"` in `getHistory` to read from the latest append and reuse that order on subsequent pages. These options require an updated CLI.
+
 The client validates the protocol envelope and returns typed records. `OphiError.code` preserves CLI error codes, including `request_conflict`. The adapter supplies its own codes for transport failures such as `cli_unavailable` and `response_too_large`. CLI calls time out after 30 seconds. Responses are capped at 16 MiB. Use a smaller page if a history response exceeds that limit.
