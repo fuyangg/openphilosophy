@@ -1,6 +1,7 @@
 use crate::{
-    Case, CasePage, CaseSummary, Entry, Error, HistoryPage, NewCase, NewEntry, Repository,
-    model::{bounded, encode, valid_id},
+    Case, CasePage, CaseStatus, CaseSummary, CaseWithStatus, Entry, Error, HistoryOrder,
+    HistoryPage, NewCase, NewEntry, PublishedStatus, Repository,
+    model::{STATUS_KIND, STATUS_PREFIX, bounded, encode, valid_id},
 };
 use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
@@ -121,6 +122,16 @@ impl SqliteRepository {
     ) -> Result<Entry, Error> {
         check_request_id(request_id)?;
         let entry = Entry::create(input)?;
+        if entry.kind == STATUS_KIND
+            && let Some(content) = entry.content.strip_prefix(STATUS_PREFIX)
+        {
+            let status: CaseStatus = serde_json::from_str(content)?;
+            if status.references()? != entry.references {
+                return Err(Error::Validation(
+                    "status entry references must match its evidence".into(),
+                ));
+            }
+        }
         let json = encode(&entry)?;
         let tx = self
             .connection
@@ -169,6 +180,79 @@ impl SqliteRepository {
         tx.commit()?;
         Ok(entry)
     }
+
+    pub fn publish_status(
+        &mut self,
+        case_id: String,
+        author: String,
+        status: CaseStatus,
+        request_id: Option<&str>,
+    ) -> Result<PublishedStatus, Error> {
+        let entry = self.append_with_request_id(
+            NewEntry {
+                case_id,
+                author,
+                kind: STATUS_KIND.into(),
+                content: format!("{STATUS_PREFIX}{}", serde_json::to_string(&status)?),
+                references: status.references()?,
+            },
+            request_id,
+        )?;
+        Ok(PublishedStatus {
+            entry_id: entry.id,
+            created_at: entry.created_at,
+            status,
+        })
+    }
+
+    pub fn get_case_with_status(&self, case_id: &str) -> Result<Option<CaseWithStatus>, Error> {
+        valid_id(case_id)?;
+        // Select the status and check its freshness in the same SQLite snapshot.
+        let row = self
+            .connection
+            .query_row(
+                "WITH latest_status AS (
+                SELECT seq, record FROM entries WHERE case_id = ?1
+                    AND json_extract(record, '$.kind') = ?2
+                    AND instr(json_extract(record, '$.content'), ?3) = 1
+                ORDER BY seq DESC LIMIT 1
+            )
+            SELECT cases.record, latest_status.record,
+                EXISTS(SELECT 1 FROM entries WHERE case_id = ?1 AND seq > latest_status.seq)
+            FROM cases LEFT JOIN latest_status ON 1 = 1 WHERE cases.id = ?1",
+                params![case_id, STATUS_KIND, STATUS_PREFIX],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, bool>(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((case_json, status_json, has_newer_entries)) = row else {
+            return Ok(None);
+        };
+        let current_status = if let Some(json) = status_json {
+            let entry: Entry = serde_json::from_str(&json)?;
+            let content = entry
+                .content
+                .strip_prefix(STATUS_PREFIX)
+                .ok_or_else(|| Error::Validation("invalid published status format".into()))?;
+            Some(PublishedStatus {
+                entry_id: entry.id,
+                created_at: entry.created_at,
+                status: serde_json::from_str(content)?,
+            })
+        } else {
+            None
+        };
+        Ok(Some(CaseWithStatus {
+            case: serde_json::from_str(&case_json)?,
+            current_status,
+            has_newer_entries,
+        }))
+    }
 }
 
 impl Repository for SqliteRepository {
@@ -206,15 +290,48 @@ impl Repository for SqliteRepository {
         after: Option<&str>,
         limit: usize,
     ) -> Result<HistoryPage, Error> {
+        self.history_with_order(case_id, after, limit, HistoryOrder::OldestFirst)
+    }
+}
+
+impl SqliteRepository {
+    pub fn history_with_order(
+        &self,
+        case_id: &str,
+        after: Option<&str>,
+        limit: usize,
+        order: HistoryOrder,
+    ) -> Result<HistoryPage, Error> {
         valid_id(case_id)?;
         check_limit(limit)?;
+        let (prefix, query) = match order {
+            HistoryOrder::OldestFirst => (
+                "",
+                "SELECT seq, record FROM entries WHERE case_id=?1 AND seq>?2 ORDER BY seq LIMIT ?3",
+            ),
+            HistoryOrder::NewestFirst => (
+                "newest:",
+                "SELECT seq, record FROM entries WHERE case_id=?1 AND seq<=?2 ORDER BY seq DESC LIMIT ?3",
+            ),
+        };
         let cursor = match after {
             Some(value) => value
-                .parse::<i64>()
-                .ok()
-                .filter(|n| *n > 0 && n.to_string() == value)
+                .strip_prefix(prefix)
+                .and_then(|seq| {
+                    seq.parse::<i64>()
+                        .ok()
+                        .filter(|n| *n > 0 && n.to_string() == seq)
+                })
                 .ok_or_else(|| Error::Validation("invalid history cursor".into()))?,
-            None => 0,
+            None => match order {
+                HistoryOrder::OldestFirst => 0,
+                HistoryOrder::NewestFirst => i64::MAX,
+            },
+        };
+        // The descending query uses an inclusive bound so the first page can include i64::MAX.
+        let cursor = match order {
+            HistoryOrder::NewestFirst if after.is_some() => cursor - 1,
+            _ => cursor,
         };
         if self.get_case(case_id)?.is_none() {
             return Err(Error::NotFound {
@@ -222,16 +339,14 @@ impl Repository for SqliteRepository {
                 id: case_id.into(),
             });
         }
-        let mut statement = self.connection.prepare(
-            "SELECT seq, record FROM entries WHERE case_id=?1 AND seq>?2 ORDER BY seq LIMIT ?3",
-        )?;
+        let mut statement = self.connection.prepare(query)?;
         let rows = statement.query_map(params![case_id, cursor, (limit + 1) as i64], |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
         })?;
         let mut records = rows.collect::<Result<Vec<_>, _>>()?;
         let next_cursor = if records.len() > limit {
             records.pop();
-            records.last().map(|r| r.0.to_string())
+            records.last().map(|r| format!("{prefix}{}", r.0))
         } else {
             None
         };

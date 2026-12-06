@@ -57,8 +57,82 @@ pub struct Entry {
 #[serde(deny_unknown_fields)]
 pub struct HistoryPage {
     pub entries: Vec<Entry>,
-    /// Decimal storage sequence; use only with this database and Case.
+    /// Use only with this database, Case, and history order.
     pub next_cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub enum HistoryOrder {
+    #[default]
+    OldestFirst,
+    NewestFirst,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusItem {
+    pub text: String,
+    pub entry_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaseStatus {
+    pub conclusions: Vec<StatusItem>,
+    pub completed: Vec<StatusItem>,
+    pub open_items: Vec<StatusItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PublishedStatus {
+    pub entry_id: String,
+    pub created_at: String,
+    #[serde(flatten)]
+    pub status: CaseStatus,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CaseWithStatus {
+    #[serde(flatten)]
+    pub case: Case,
+    pub current_status: Option<PublishedStatus>,
+    /// True if an entry was appended after the published status.
+    pub has_newer_entries: bool,
+}
+
+pub(crate) const STATUS_KIND: &str = "case_status";
+pub(crate) const STATUS_PREFIX: &str = "OpenPhilosophy case status v1\n";
+
+impl CaseStatus {
+    pub(crate) fn references(&self) -> Result<Vec<Reference>, Error> {
+        let mut references = Vec::new();
+        let mut seen = HashSet::new();
+        for items in [&self.conclusions, &self.completed, &self.open_items] {
+            if items.len() > 20 {
+                return Err(Error::Validation(
+                    "at most 20 items per status section are allowed".into(),
+                ));
+            }
+            for item in items {
+                bounded(&item.text, "status item text", 1000)?;
+                if !(1..=128).contains(&item.entry_ids.len()) {
+                    return Err(Error::Validation(
+                        "each status item must cite 1 to 128 entries".into(),
+                    ));
+                }
+                for id in &item.entry_ids {
+                    valid_id(id)?;
+                    if seen.insert(id) {
+                        references.push(Reference {
+                            target_id: id.clone(),
+                            relation: "summarizes".into(),
+                        });
+                    }
+                }
+            }
+        }
+        Ok(references)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

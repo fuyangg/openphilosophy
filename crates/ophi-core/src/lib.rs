@@ -5,7 +5,8 @@ mod repository;
 mod sqlite;
 
 pub use model::{
-    Case, CasePage, CaseSummary, Entry, HistoryPage, MAX_RECORD_BYTES, NewCase, NewEntry, Reference,
+    Case, CasePage, CaseStatus, CaseSummary, CaseWithStatus, Entry, HistoryOrder, HistoryPage,
+    MAX_RECORD_BYTES, NewCase, NewEntry, PublishedStatus, Reference, StatusItem,
 };
 pub use repository::{Error, Repository};
 pub use sqlite::SqliteRepository;

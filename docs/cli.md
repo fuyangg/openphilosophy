@@ -38,6 +38,8 @@ Copy `data.id` from the result. Retrieve the Case with:
 ophi --db ./ophi.db case get <case-id>
 ```
 
+Use `case get <case-id> --include-status` to include the latest published status. Pipe a JSON object with `case_id`, `author`, `status`, and optional `request_id` into `case publish-status`. The `status` object contains `conclusions`, `completed`, and `open_items` arrays. Each item has `text` and `entry_ids` for evidence in the same Case. See the [protocol](../spec/v0.2.md) for the response and limits.
+
 ## Append an Entry
 
 Replace `<case-id>` with the returned ID:
@@ -85,7 +87,7 @@ The response contains `data.entries` and `data.next_cursor`. If the cursor is no
 ophi --db ./ophi.db case history <case-id> --limit 2 --after <next-cursor>
 ```
 
-Results follow append order, not timestamp order. Cursors belong to the original Case and database. See the [protocol specification](../spec/v0.1.md) for pagination behavior when new records arrive.
+Results follow append order. Add `--order newest-first` to start with the most recent append. Reuse the same order with each cursor. Cursors belong to the original Case and database. See the [protocol specification](../spec/v0.2.md) for pagination behavior when new records arrive.
 
 ## Retry a write after a lost response
 
