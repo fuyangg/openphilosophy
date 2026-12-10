@@ -97,6 +97,8 @@ ophi --db ./ophi.db case get <case-id> --include-status
 ophi --db ./ophi.db case history <case-id> --order newest-first --limit 5
 ```
 
+To bring development experience back from a cloud task, import a reviewed report into the local Case with `ophi-import-experience`. The optional project-scoped MCP mode accepts reports for one configured repository and Case and returns an import receipt. See the [cloud experience guide](docs/cloud-experience.md).
+
 ## Try an exploration
 
 ### Mathematics: the Casson invariant
@@ -143,6 +145,8 @@ Read the [CLI guide](docs/cli.md), [history and protocol specification](spec/v0.
 
 ## Development
 
+Use Rust stable, a C compiler, and Node.js 24. GitHub Actions uses Node.js 24.24.0 for the TypeScript checks. The TypeScript package supports Node.js 22 and newer.
+
 ```bash
 cargo fmt --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -155,7 +159,7 @@ cargo install cargo-audit --locked
 cargo audit
 ```
 
-CI runs both examples and exercises MCP workflows, including a two-session Casson check and two longer investigations across eleven sessions. See the [record model validation report](docs/validation.md). Tests cover persistence, rejected overwrites, reference integrity, rollback, concurrent connections, pagination, and malformed input.
+CI runs both examples and exercises MCP workflows, including status recovery after reconnect, two longer investigations across eleven sessions, and offline and scoped MCP experience import. See the [record model validation report](docs/validation.md). The `rust` and `audit` jobs cover the test suite and dependency checks.
 
 The project's crates forbid unsafe Rust; dependencies may use it internally. Database triggers prevent accidental overwrites, but people with write access to the database file can change it. `author` is a caller-supplied label. Manage file permissions and backups accordingly.
 
@@ -167,6 +171,7 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 - [ ] Add explicit export and migration tools
 - [x] Case discovery, write retries, TypeScript client, and local stdio MCP
 - [x] Published Case status with evidence links and newest-first history
+- [x] Offline cloud experience import and project-scoped MCP ingestion
 - [ ] Add full-text search within a Case
 - [ ] Explore authenticated shared agent workflows
 
