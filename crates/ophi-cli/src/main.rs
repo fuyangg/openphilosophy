@@ -1,7 +1,10 @@
 #![forbid(unsafe_code)]
 
-use clap::{Parser, Subcommand};
-use ophi_core::{Error, MAX_RECORD_BYTES, NewCase, NewEntry, Repository, SqliteRepository};
+use clap::{Parser, Subcommand, ValueEnum};
+use ophi_core::{
+    CaseStatus, Error, HistoryOrder, MAX_RECORD_BYTES, NewCase, NewEntry, Repository,
+    SqliteRepository,
+};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::{
@@ -59,14 +62,27 @@ enum CaseCommand {
     },
     Get {
         id: String,
+        /// Include the latest published status and whether any entries follow it.
+        #[arg(long)]
+        include_status: bool,
     },
+    /// Append a structured Case status from stdin.
+    PublishStatus,
     History {
         case_id: String,
         #[arg(long)]
         after: Option<String>,
         #[arg(long, default_value_t = 100)]
         limit: usize,
+        #[arg(long, value_enum, default_value = "oldest-first")]
+        order: HistorySort,
     },
+}
+
+#[derive(Clone, ValueEnum)]
+enum HistorySort {
+    OldestFirst,
+    NewestFirst,
 }
 
 #[derive(Subcommand)]
@@ -107,6 +123,15 @@ struct AppendEntryRequest {
     author: String,
     #[serde(default)]
     references: Vec<ophi_core::Reference>,
+    request_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublishStatusRequest {
+    case_id: String,
+    author: String,
+    status: CaseStatus,
     request_id: Option<String>,
 }
 
@@ -157,6 +182,20 @@ fn run(cli: Cli) -> Result<Value, Error> {
                 )?,
             )?)
         }
+        Command::Case {
+            command: CaseCommand::PublishStatus,
+        } => {
+            require_writable(cli.read_only)?;
+            let request: PublishStatusRequest = input()?;
+            Ok(serde_json::to_value(
+                SqliteRepository::open(cli.db)?.publish_status(
+                    request.case_id,
+                    request.author,
+                    request.status,
+                    request.request_id.as_deref(),
+                )?,
+            )?)
+        }
         command => {
             let repo = if cli.read_only {
                 SqliteRepository::open_read_only(cli.db)?
@@ -177,7 +216,21 @@ fn run(cli: Cli) -> Result<Value, Error> {
                     limit,
                 )?)?),
                 Command::Case {
-                    command: CaseCommand::Get { id },
+                    command:
+                        CaseCommand::Get {
+                            id,
+                            include_status: true,
+                        },
+                } => Ok(serde_json::to_value(
+                    repo.get_case_with_status(&id)?
+                        .ok_or(Error::NotFound { entity: "case", id })?,
+                )?),
+                Command::Case {
+                    command:
+                        CaseCommand::Get {
+                            id,
+                            include_status: false,
+                        },
                 } => Ok(serde_json::to_value(
                     repo.get_case(&id)?
                         .ok_or(Error::NotFound { entity: "case", id })?,
@@ -188,11 +241,16 @@ fn run(cli: Cli) -> Result<Value, Error> {
                             case_id,
                             after,
                             limit,
+                            order,
                         },
-                } => Ok(serde_json::to_value(repo.history(
+                } => Ok(serde_json::to_value(repo.history_with_order(
                     &case_id,
                     after.as_deref(),
                     limit,
+                    match order {
+                        HistorySort::OldestFirst => HistoryOrder::OldestFirst,
+                        HistorySort::NewestFirst => HistoryOrder::NewestFirst,
+                    },
                 )?)?),
                 Command::Entry {
                     command: EntryCommand::Get { id },

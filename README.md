@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#resume-an-investigation">Resume an investigation</a> ·
   <a href="docs/cli.md">CLI guide</a> ·
   <a href="docs/mcp.md">MCP setup</a> ·
   <a href="examples/mathematics/README.md">Casson invariant example</a> ·
@@ -35,7 +36,7 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 | **Local-first** | SQLite transactions keep each write atomic in a local database. |
 | **Model-agnostic** | Open entry kinds and a JSON CLI work with human or agent workflows. |
 
-**v0.2 development preview.** Discover Cases by title and resume them from the CLI, a TypeScript client, or a local MCP session.
+**v0.2 development preview.** Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
 
 ## Quick start
 
@@ -81,7 +82,20 @@ To revise a finding, append a new entry with a reference such as
 
 ## Connect an agent
 
-The local stdio server exposes four read tools for finding Cases and following records. Start it with `--allow-write` to enable Case creation and Entry append. Use a `request_id` to retry a write without creating a duplicate. See the [MCP setup guide](docs/mcp.md) and [TypeScript client guide](docs/typescript.md).
+The local stdio server exposes four read tools for finding Cases, reading status and history, and following references. Start it with `--allow-write` to create Cases, append entries, and publish status. Reuse the same `request_id` and payload to retry a write without creating a duplicate. See the [MCP setup guide](docs/mcp.md) and [TypeScript client guide](docs/typescript.md).
+
+### Resume an investigation
+
+1. Find the Case with `ophi_list_cases`, then call `ophi_get_case` with `include_status: true`. The published status includes conclusions, completed work, open items, and the Entry IDs that support each item.
+2. If the Case has no published status or `has_newer_entries` is true, call `ophi_get_history` with `order: "newest_first"` to see the latest changes. Follow an evidence ID with `ophi_get_entry`.
+3. After meaningful progress, call `ophi_publish_status` with the complete updated status and its evidence IDs. Each publication appends a record and keeps earlier statuses available.
+
+The CLI can read the same view and recent history:
+
+```bash
+ophi --db ./ophi.db case get <case-id> --include-status
+ophi --db ./ophi.db case history <case-id> --order newest-first --limit 5
+```
 
 ## Try an exploration
 
@@ -123,7 +137,7 @@ flowchart LR
 | [`spec`](spec) | Record semantics and the public JSON Schema |
 | [`examples`](examples) | Runnable investigations |
 
-Core generates IDs and UTC timestamps. References must target existing entries in the same Case. History follows append order. Input is strict JSON with a 1 MiB request and record limit. Entry kinds do not imply truth: `proof_submitted` never automatically becomes `verified`.
+Core generates IDs and UTC timestamps. References must target existing entries in the same Case. History pages use append sequence and can start at either end. Input is strict JSON with a 1 MiB request and record limit. Entry kinds do not imply truth: `proof_submitted` never automatically becomes `verified`.
 
 Read the [CLI guide](docs/cli.md), [history and protocol specification](spec/v0.1.md), [v0.2 additions](spec/v0.2.md), and [record schema](spec/record.schema.json) for details.
 
@@ -152,6 +166,7 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 - [x] [Validate the record model through longer investigations](docs/validation.md)
 - [ ] Add explicit export and migration tools
 - [x] Case discovery, write retries, TypeScript client, and local stdio MCP
+- [x] Published Case status with evidence links and newest-first history
 - [ ] Add full-text search within a Case
 - [ ] Explore authenticated shared agent workflows
 
