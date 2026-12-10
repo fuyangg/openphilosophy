@@ -19,7 +19,7 @@ jobs:
       - run: PATH="$PWD/target/debug:$PATH" python3 examples/mathematics/casson_invariant.py
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version: '24.24.0'
       - run: npm --prefix packages/typescript ci
       - run: PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test
       - run: npm --prefix packages/typescript audit --audit-level=high
