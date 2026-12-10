@@ -129,8 +129,9 @@ test("a new MCP session resumes Casson by title and concurrent retries append on
 
 test("resume from a published status and page newer history in append order reversed", async () => {
   await withDatabase(async (db) => {
+    const title = "Single-round spectator view";
     const { caseId, status, published, later, newestCursor, evidence } = await session(db, true, async (client) => {
-      const investigation = await call(client, "ophi_create_case", { title: "Single-round spectator view" });
+      const investigation = await call(client, "ophi_create_case", { title });
       const caseId = investigation.id;
       const getCase = { case_id: caseId };
       const append = (kind, content) => call(client, "ophi_append_entry", {
@@ -153,8 +154,8 @@ test("resume from a published status and page newer history in append order reve
       const published = await call(client, "ophi_publish_status", request);
       assert.deepEqual(await call(client, "ophi_publish_status", request), published);
       const original = await call(client, "ophi_get_entry", { entry_id: published.entry_id });
-      const evidence = [merge.id, ci.id, review.id];
-      assert.deepEqual(original.references, evidence.map((target_id) => ({ target_id, relation: "summarizes" })));
+      const evidence = [merge, ci, review];
+      assert.deepEqual(original.references, evidence.map(({ id }) => ({ target_id: id, relation: "summarizes" })));
       const foreignCase = await call(client, "ophi_create_case", { title: "Other project" });
       const invalid = await client.callTool({ name: "ophi_publish_status", arguments: {
         ...request, request_id: randomUUID(), case_id: foreignCase.id,
@@ -168,16 +169,22 @@ test("resume from a published status and page newer history in append order reve
     });
 
     await session(db, false, async (client) => {
-      const getCase = { case_id: caseId };
+      const { cases } = await call(client, "ophi_list_cases", { query: title });
+      assert.deepEqual(cases.map((entry) => entry.title), [title]);
+      const getCase = { case_id: cases[0].id };
       const state = await call(client, "ophi_get_case", { ...getCase, include_status: true });
       assert.deepEqual(state.current_status, { ...status, entry_id: published.entry_id, created_at: published.created_at });
+      const { conclusions, completed, open_items } = state.current_status;
+      const evidenceIds = [...conclusions, ...completed, ...open_items].flatMap(({ entry_ids }) => entry_ids);
+      const originals = await Promise.all(evidenceIds.map((entry_id) => call(client, "ophi_get_entry", { entry_id })));
+      assert.deepEqual(originals, evidence);
       assert.equal(state.has_newer_entries, true);
       const latest = await call(client, "ophi_get_history", { ...getCase, order: "newest_first", limit: 1 });
       assert.equal(latest.entries[0].id, later.id);
       const older = await call(client, "ophi_get_history", {
         ...getCase, order: "newest_first", after: newestCursor, limit: 3,
       });
-      assert.deepEqual(older.entries.map(({ id }) => id), [...evidence].reverse());
+      assert.deepEqual(older.entries, [...evidence].reverse());
       assert.equal(older.next_cursor, null);
       const wrongOrder = await client.callTool({ name: "ophi_get_history", arguments: {
         ...getCase, after: newestCursor,
