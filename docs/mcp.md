@@ -58,3 +58,5 @@ Run the [Casson example](../examples/mathematics/README.md) with `--db /absolute
 `npm test` in `packages/typescript` runs a two-session version of this workflow against the real CLI. Put the v0.2 `ophi` binary on PATH first.
 
 For direct Node.js use of the same adapter, see the [TypeScript client guide](typescript.md).
+
+For cloud-task handoff and the project-scoped write-only stdio mode, see [Cloud development experience](cloud-experience.md).
