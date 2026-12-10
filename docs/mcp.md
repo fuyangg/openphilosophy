@@ -4,13 +4,14 @@
 
 ## Install from source
 
-Use Node.js 22 or newer, Rust stable, and a C compiler. From the repository root:
+Use Node.js 24 for the CI-tested setup. The package supports Node.js 22 and newer. You also need Rust stable and a C compiler. From the repository root:
 
 ```sh
 cargo install --path crates/ophi-cli --locked
 npm --prefix packages/typescript ci
 npm --prefix packages/typescript run build
-npm install --global ./packages/typescript
+npm pack ./packages/typescript
+npm install --global ./openphilosophy-0.2.0.tgz
 ```
 
 Alternatively run `node /absolute/path/to/openphilosophy/packages/typescript/dist/mcp.js` after building. Run `ophi-mcp --help` to see the startup arguments.
@@ -41,7 +42,9 @@ Set the command and arguments in your MCP client's configuration. For clients th
 
 Use `--ophi /absolute/path/to/ophi` if the MCP process cannot find the CLI on its PATH. Initialize a new database with `ophi --db /absolute/path/to/history.db case create --title "First investigation"`. In read-only mode, the database must already exist.
 
-Add `--allow-write` to the startup arguments to enable Case creation and Entry append. The database path stays fixed for the session. Stored records can contain arbitrary text and should be treated as evidence, with their claims checked in context. Write access applies to the whole configured database.
+Add `--allow-write` to enable Case creation, Entry append, and status publication in the configured database. Stored records are evidence whose claims should be checked in context. For a client that starts outside your shell, set its command to the absolute Node.js 24 executable and make the installed `ophi-mcp` path its first argument.
+
+For cloud ingestion, use `--experience-case UUID` and `--experience-repository github.com/owner/repo` together. This mode exposes only `ophi_import_experience` and is mutually exclusive with `--allow-write`.
 
 ## Tools
 
@@ -55,7 +58,7 @@ Add `--allow-write` to the startup arguments to enable Case creation and Entry a
 | `ophi_append_entry` | `case_id`, `kind`, `content`, `author`, optional `references` and `request_id` | Persisted Entry. Available with write access. |
 | `ophi_publish_status` | `case_id`, `author`, `status`, optional `request_id` | Appended status with its Entry ID and timestamp. Available with write access. |
 
-The Case list defaults to 20 items and allows up to 100. History defaults to 5 items and accepts 1 to 10. Its default order is `oldest_first`. Use `newest_first` to see the latest appends, and send that same order with each subsequent cursor. Follow a reference using `ophi_get_entry` with its `target_id`.
+The Case list defaults to 20 items and allows up to 100. Omit `query` to list all Cases. History defaults to 5 items and accepts 1 to 10. Its default order is `oldest_first`. Use `newest_first` to see the latest appends, and send that same order with each subsequent cursor. Follow a reference using `ophi_get_entry` with its `target_id`.
 
 Successful tool calls return structured content with a `data` field. Operation failures carry `isError` and a structured `error` with `code` and `message`. Invalid tool names or arguments may be rejected by the MCP layer before an operation runs.
 
@@ -72,3 +75,5 @@ Run the [Casson example](../examples/mathematics/README.md) with `--db /absolute
 `npm test` in `packages/typescript` runs a two-session version of this workflow against the real CLI. Put the v0.2 `ophi` binary on PATH first.
 
 For direct Node.js use of the same adapter, see the [TypeScript client guide](typescript.md).
+
+For cloud-task handoff and the project-scoped write-only stdio mode, see [Cloud development experience](cloud-experience.md).

@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },
-  "bin": { "ophi-mcp": "./dist/mcp.js" },
+  "bin": { "ophi-mcp": "./dist/mcp.js", "ophi-import-experience": "./dist/import-experience.js" },
   "exports": { ".": { "types": "./dist/client.d.ts", "default": "./dist/client.js" } },
   "files": ["dist"],
   "scripts": {

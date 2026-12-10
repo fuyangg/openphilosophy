@@ -91,7 +91,7 @@ Results follow append order. Add `--order newest-first` to start with the most r
 
 ## Retry a write after a lost response
 
-Provide the optional `request_id` in a Case or Entry JSON request, or pass `--request-id` with `case create --title`. Retry with the same ID and input. The CLI returns the original record. Reusing the ID with different input returns `request_conflict`.
+Provide the optional `request_id` in a Case creation, Entry append, or status publication request, or pass `--request-id` with `case create --title`. Retry with the same ID and input. The CLI returns the original result. Reusing the ID with different input returns `request_conflict`.
 
 ```bash
 request_id="$(uuidgen)"
@@ -114,4 +114,4 @@ Each write is atomic. Multiple local processes may use the same database; SQLite
 
 Requests and serialized records are each limited to 1 MiB. Unknown JSON fields are rejected. Field lengths, reference counts, error codes, and schema versions are specified in the [base protocol](../spec/v0.1.md) and its [v0.2 additions](../spec/v0.2.md).
 
-Keep the database file and its IDs for later sessions. Use SQLite-aware backups or close all writers before copying the database. The v0.2 CLI upgrades older databases automatically when opening them in writable mode. JSON export and import are planned.
+Keep the database file and its IDs for later sessions. Use SQLite-aware backups or close all writers before copying the database. The v0.2 CLI upgrades older databases automatically when opening them in writable mode. General-purpose database export and restore are planned. To append a reviewed development report to one Case, use the separate [experience importer](cloud-experience.md).

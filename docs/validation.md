@@ -31,7 +31,7 @@ This milestone establishes repeatable behavior for two scripted investigations a
 
 ## Reproduce
 
-With Rust stable and Node.js 22 or later, run from the repository root:
+With Rust stable and Node.js 24, run from the repository root:
 
 ```sh
 cargo build --bin ophi --locked
@@ -41,3 +41,5 @@ PATH="$PWD/target/debug:$PATH" node --test packages/typescript/test/investigatio
 ```
 
 The test reports record, reference, and correction counts for each investigation. It removes its temporary database when it finishes. [Integration test](../packages/typescript/test/investigations.test.mjs)
+
+Run `PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test` for the full local suite, including [installed MCP status recovery](mcp.md#install-from-source) and [experience report import](cloud-experience.md). The cloud import tests cover project routing, retries, and tool visibility over local stdio. The hosted Tunnel workflow has its own acceptance steps.
