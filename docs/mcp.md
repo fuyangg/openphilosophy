@@ -15,6 +15,15 @@ npm install --global ./packages/typescript
 
 Alternatively run `node /absolute/path/to/openphilosophy/packages/typescript/dist/mcp.js` after building. Run `ophi-mcp --help` to see the startup arguments.
 
+Build and install both executables from the same revision, then reconnect your MCP client so it discovers the installed tools. To verify the exact executable paths you configured, run this command from a checkout of that revision after installing the TypeScript dependencies:
+
+```sh
+OPHI_MCP=/absolute/path/to/ophi-mcp OPHI_CLI=/absolute/path/to/ophi \
+  node --test --test-name-pattern="resume from a published status" packages/typescript/test/mcp.test.mjs
+```
+
+The test uses a temporary database and launches separate MCP connections. It publishes a status, then starts a read-only connection that finds the Case by title and retrieves the status and its referenced entries.
+
 ## Configure a client
 
 Set the command and arguments in your MCP client's configuration. For clients that use an `mcpServers` JSON object:
