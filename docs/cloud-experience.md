@@ -29,17 +29,19 @@ All keys are required. The validator rejects unknown keys, unsupported versions,
 
 Have the cloud task return the JSON in its task handoff or as a privately shared file. Copy or download it into a private local inbox outside the worktree. Review each report for credentials, private logs, and the evidence scope before importing. Keep the original until you have a receipt. This workflow uses an explicit local file handoff.
 
-Build the TypeScript package using the [MCP setup instructions](mcp.md). Create a dedicated Case through the stable local CLI or select an existing project Case. Supply the local database and Case ID explicitly.
+Install the CLI and TypeScript package from the same revision using the [MCP setup instructions](mcp.md). Create a dedicated Case through the local CLI or select an existing project Case. Supply the local database and Case ID explicitly.
 
 ```sh
-node packages/typescript/dist/import-experience.js \
+ophi-import-experience \
   --db /absolute/path/to/history.db \
   --case PROJECT_CASE_UUID \
-  --repository github.com/fuyangg/cs2_local_demo_public \
+  --repository github.com/example/project \
   --report /absolute/path/to/private-inbox/report.json
 ```
 
-A successful import returns an Entry ID and a deterministic request ID. Fetch the Entry via `ophi entry get ENTRY_ID` with the same `--db`. Retrying the same report in the same Case returns the original Entry. JSON formatting and object key order do not affect the request ID. Array order and substantive edits affect identity. To correct a report, submit a new report that names the original receipt in the relevant observation. The importer does not compare paraphrases for equivalence. Concurrent or lost-response retries use SQLite's existing write receipt transaction. Transient CLI and storage errors receive bounded retries. Validation, routing and receipt conflicts fail directly.
+If you built without installing the package, substitute `node packages/typescript/dist/import-experience.js`. Use `--ophi /absolute/path/to/ophi` when the CLI is outside PATH.
+
+A successful import returns `entry_id` and `request_id`. Fetch the Entry via `ophi entry get ENTRY_ID` with the same `--db`. Retrying the same report in the same Case returns the original Entry. JSON formatting and object key order do not affect the request ID. Array order and substantive edits affect identity. To correct a report, submit a new report that names the original receipt in the relevant observation. Concurrent or lost-response retries use SQLite's existing write receipt transaction. Transient CLI and storage errors receive bounded retries. Validation, routing and receipt conflicts fail directly.
 
 ## Optional Secure MCP Tunnel
 
@@ -50,7 +52,7 @@ Create or select a tunnel in the proper Platform organization, associate the int
 ```sh
 tunnel-client init --sample sample_mcp_stdio_local --profile cs2-experience \
   --tunnel-id TUNNEL_ID \
-  --mcp-command '/absolute/path/to/node /absolute/path/to/dist/mcp.js --db /absolute/path/to/project-inbox.db --experience-case PROJECT_CASE_UUID --experience-repository github.com/fuyangg/cs2_local_demo_public'
+  --mcp-command '/absolute/path/to/node /absolute/path/to/dist/mcp.js --ophi /absolute/path/to/ophi --db /absolute/path/to/project-inbox.db --experience-case PROJECT_CASE_UUID --experience-repository github.com/example/project'
 tunnel-client doctor --profile cs2-experience --explain
 tunnel-client run --profile cs2-experience
 ```
