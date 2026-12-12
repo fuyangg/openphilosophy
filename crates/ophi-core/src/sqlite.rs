@@ -1,3 +1,5 @@
+mod lesson;
+pub use lesson::{EvidenceLocator, FollowUp, Lesson, LessonView};
 mod archive;
 mod search;
 use crate::{
@@ -124,6 +126,15 @@ impl SqliteRepository {
         input: NewEntry,
         request_id: Option<&str>,
     ) -> Result<Entry, Error> {
+        self.append_scoped(input, request_id, &[])
+    }
+
+    fn append_scoped(
+        &mut self,
+        input: NewEntry,
+        request_id: Option<&str>,
+        sources: &[String],
+    ) -> Result<Entry, Error> {
         check_request_id(request_id)?;
         let entry = Entry::create(input)?;
         validate_status(&entry)?;
@@ -131,6 +142,7 @@ impl SqliteRepository {
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        lesson::validate_lesson(&tx, &entry, sources)?;
         if let Some(result) = prior_write(&tx, request_id)? {
             let original: Entry = decode_result(result.entry)?;
             if original.case_id == entry.case_id

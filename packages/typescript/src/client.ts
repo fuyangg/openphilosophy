@@ -3,9 +3,11 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import {
   caseList, casePage, caseRecord, caseStatus, caseWithStatus, entryRecord, historyPage,
-  searchQuery, searchPage, historyQuery, id, newCase, newEntry, publishedStatus, publishStatus,
+  publishLesson, lessonView, searchQuery, searchPage, historyQuery, id, newCase, newEntry, publishedStatus, publishStatus,
 } from "./schema.js";
 
+export type PublishLesson = z.infer<typeof publishLesson>;
+export type LessonView = z.infer<typeof lessonView>;
 export type SearchQuery = z.infer<typeof searchQuery>;
 export type SearchPage = z.infer<typeof searchPage>;
 export type Case = z.infer<typeof caseRecord>;
@@ -32,6 +34,7 @@ export interface OphiOptions {
   db: string;
   executable?: string;
   allowWrite?: boolean;
+  evidenceCases?: string[];
 }
 
 const MAX_INPUT_BYTES = 1024 * 1024;
@@ -59,13 +62,24 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 export class OphiClient {
   readonly #executable: string;
   readonly #db: string;
+  readonly #sourceArgs: string[];
   readonly #allowWrite: boolean;
 
   constructor(options: OphiOptions) {
     if (!options.db.trim()) throw new OphiError("invalid_input", "A database path is required");
+    this.#sourceArgs = parse(z.array(id), options.evidenceCases ?? []).map(source => `--allow-source=${source}`);
     this.#db = resolve(options.db);
     this.#executable = options.executable ?? "ophi";
     this.#allowWrite = options.allowWrite ?? false;
+  }
+
+  async publishLesson(input: PublishLesson): Promise<Entry> {
+    this.#requireWrite();
+    return this.#run(["case", "publish-lesson", ...this.#sourceArgs], entryRecord, parse(publishLesson, input));
+  }
+
+  async getLesson(caseId: string, entryId: string): Promise<LessonView> {
+    return this.#run(["case", "lesson", parse(id, caseId), parse(id, entryId), ...this.#sourceArgs], lessonView);
   }
 
   async searchEntries(options: SearchQuery): Promise<SearchPage> {

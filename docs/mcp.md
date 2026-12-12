@@ -11,7 +11,7 @@ cargo install --path crates/ophi-cli --locked
 npm --prefix packages/typescript ci
 npm --prefix packages/typescript run build
 npm pack ./packages/typescript
-npm install --global ./openphilosophy-0.2.0.tgz
+npm install --global ./openphilosophy-0.4.0.tgz
 ```
 
 Alternatively run `node /absolute/path/to/openphilosophy/packages/typescript/dist/mcp.js` after building. Run `ophi-mcp --help` to see the startup arguments.
@@ -54,6 +54,8 @@ Use `--search-case UUID` to expose only `ophi_search_entries` for that Case. Thi
 | Tool | Inputs | Result |
 | --- | --- | --- |
 | `ophi_search_entries` | `case_id`, `query`, optional `kind`, `limit` | Up to 10 literal hits, newest first, plus index state. |
+| `ophi_get_lesson` | `case_id`, `entry_id` | Lesson, follow-ups and explicitly enabled external evidence. |
+| `ophi_publish_lesson` | `case_id`, `author`, `lesson`, optional `request_id` | Original lesson Entry. Requires write access. |
 | `ophi_list_cases` | Optional `query`, `after`, `limit` | Case summaries and `next_cursor`. When paginating, keep the same query. |
 | `ophi_get_case` | `case_id`, optional `include_status` | Case metadata and, when requested, the latest published status with evidence IDs. |
 | `ophi_get_history` | `case_id`, optional `after`, `limit`, `order` | Entries and `next_cursor`. Use the same Case and order on the next page. |
@@ -81,3 +83,7 @@ Run the [Casson example](../examples/mathematics/README.md) with `--db /absolute
 For direct Node.js use of the same adapter, see the [TypeScript client guide](typescript.md).
 
 For cloud-task handoff and the project-scoped write-only stdio mode, see [Cloud development experience](cloud-experience.md).
+
+## Lesson evidence
+
+In ordinary mode, repeat `--evidence-case UUID` for each permitted external lesson source. The host controls these flags. They govern linking and resolution through the [lesson tools](../spec/v0.4.md). Ordinary mode still has database-wide read access. Use a dedicated database or the restricted search or import modes for clients with narrower access.

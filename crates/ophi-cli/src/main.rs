@@ -54,6 +54,18 @@ enum Command {
 
 #[derive(Subcommand)]
 enum CaseCommand {
+    /// Read a lesson and its later checks, counterexamples and revisions.
+    Lesson {
+        case_id: String,
+        entry_id: String,
+        #[arg(long)]
+        allow_source: Vec<String>,
+    },
+    /// Append an evidence-backed lesson from JSON on stdin.
+    PublishLesson {
+        #[arg(long)]
+        allow_source: Vec<String>,
+    },
     /// Find a literal substring in Entry content, newest first.
     Search {
         case_id: String,
@@ -157,6 +169,15 @@ struct AppendEntryRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PublishLessonRequest {
+    case_id: String,
+    author: String,
+    lesson: ophi_core::Lesson,
+    request_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PublishStatusRequest {
     case_id: String,
     author: String,
@@ -176,6 +197,35 @@ fn require_writable(read_only: bool) -> Result<(), Error> {
 fn run(cli: Cli) -> Result<Value, Error> {
     // Parse write requests before opening or initializing the database.
     match cli.command {
+        Command::Case {
+            command:
+                CaseCommand::Lesson {
+                    case_id,
+                    entry_id,
+                    allow_source,
+                },
+        } => Ok(serde_json::to_value(
+            SqliteRepository::open_read_only(cli.db)?.get_lesson(
+                &case_id,
+                &entry_id,
+                &allow_source,
+            )?,
+        )?),
+        Command::Case {
+            command: CaseCommand::PublishLesson { allow_source },
+        } => {
+            require_writable(cli.read_only)?;
+            let req: PublishLessonRequest = input()?;
+            Ok(serde_json::to_value(
+                SqliteRepository::open(cli.db)?.publish_lesson(
+                    req.case_id,
+                    req.author,
+                    req.lesson,
+                    req.request_id.as_deref(),
+                    &allow_source,
+                )?,
+            )?)
+        }
         Command::Export { path } => {
             require_writable(cli.read_only)?;
             Ok(serde_json::to_value(

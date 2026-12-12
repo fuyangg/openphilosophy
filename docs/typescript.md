@@ -45,3 +45,7 @@ The client validates the protocol envelope and returns typed records. `OphiError
 ## Search evidence
 
 Use `await client.searchEntries({ case_id, query: "held_after_drain", limit: 5 })`. Each hit includes an excerpt, references and an `entry_id` for `client.getEntry`. The optional `kind` restricts results before the limit. See [search and recovery](../spec/v0.3.md).
+
+## Lessons
+
+Call `client.publishLesson({ case_id, author, lesson, request_id })` with write access. Use `client.getLesson(case_id, entry.id)` to review later checks. Configure `evidenceCases` in the client constructor to enable [external evidence](../spec/v0.4.md).

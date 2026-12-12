@@ -120,7 +120,7 @@ test("long investigations survive ten write sessions and a separate read-only au
 
   await session(db, false, async (client) => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 5);
+    assert.equal(tools.length, 6);
     assert.equal(retries, 8);
     const bodyOnlyMatch = await call(client, "ophi_list_cases", { query: "held_after_drain" });
     assert.deepEqual(bodyOnlyMatch.cases, []);

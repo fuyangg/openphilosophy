@@ -165,3 +165,95 @@ fn portable_snapshot_preserves_status_sequence_and_receipts() {
         assert!(!dest.exists());
     }
 }
+
+#[test]
+fn lesson_replay_and_revocation_survive_restore() {
+    use ophi_core::{EvidenceLocator, Lesson};
+    let tmp = tempfile::tempdir().unwrap();
+    let mut repo = SqliteRepository::open(tmp.path().join("before.db")).unwrap();
+    let local = case(&mut repo, "pool");
+    let other = case(&mut repo, "source");
+    let e = append(&mut repo, &local, "timeout", "observation");
+    let external = append(&mut repo, &other, "shared report", "experiment");
+    let allowed = std::slice::from_ref(&other);
+    let mut lesson = Lesson {
+        statement: "Release the lease".into(),
+        applies_when: "lease acquired".into(),
+        limitations: "no guarantee of capacity".into(),
+        evidence_ids: vec![e.id.clone()],
+        supersedes: None,
+        external_evidence: vec![EvidenceLocator {
+            case_id: other.clone(),
+            entry_id: external.id.clone(),
+        }],
+    };
+    assert!(
+        repo.publish_lesson(
+            local.clone(),
+            "agent".into(),
+            lesson.clone(),
+            Some("lesson"),
+            &[]
+        )
+        .is_err()
+    );
+    let original = repo
+        .publish_lesson(
+            local.clone(),
+            "agent".into(),
+            lesson.clone(),
+            Some("lesson"),
+            allowed,
+        )
+        .unwrap();
+    assert!(!original.content.contains(&external.content));
+    let archive = tmp.path().join("snapshot");
+    let dest = tmp.path().join("restored.db");
+    repo.export_archive(&archive).unwrap();
+    SqliteRepository::restore_archive(&archive, &dest).unwrap();
+    let mut r = SqliteRepository::open(dest).unwrap();
+    assert_eq!(
+        original,
+        r.publish_lesson(
+            local.clone(),
+            "agent".into(),
+            lesson.clone(),
+            Some("lesson"),
+            allowed
+        )
+        .unwrap()
+    );
+    assert_eq!(
+        r.get_lesson(&local, &original.id, allowed)
+            .unwrap()
+            .resolved_evidence[0]
+            .entry_id,
+        external.id
+    );
+    assert!(
+        r.get_lesson(&local, &original.id, &[])
+            .unwrap()
+            .resolved_evidence
+            .is_empty()
+    );
+    lesson.supersedes = Some(original.id.clone());
+    lesson.statement = "Always release on failure".into();
+    assert!(matches!(
+        r.publish_lesson(
+            local.clone(),
+            "agent".into(),
+            lesson.clone(),
+            Some("lesson"),
+            allowed
+        ),
+        Err(Error::RequestConflict)
+    ));
+    let update = r
+        .publish_lesson(local.clone(), "agent".into(), lesson, None, allowed)
+        .unwrap();
+    assert_eq!(
+        r.get_lesson(&local, &original.id, &[]).unwrap().follow_ups[0].entry_id,
+        update.id
+    );
+    assert_eq!(r.get(&original.id).unwrap().unwrap(), original);
+}

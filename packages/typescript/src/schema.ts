@@ -76,11 +76,34 @@ export const searchQuery = z.strictObject({
   kind: z.string().min(1).max(128).optional(),
   limit: z.number().int().min(1).max(1000).optional(),
 });
+const searchHit = z.strictObject({
+  entry_id: id, case_id: id, kind: z.string(), created_at: z.string(),
+  excerpt: z.string(), references: z.array(reference),
+});
 export const searchPage = z.strictObject({
-  hits: z.array(z.strictObject({
-    entry_id: id, case_id: id, kind: z.string(), created_at: z.string(),
-    excerpt: z.string(), references: z.array(reference),
-  })),
+  hits: z.array(searchHit),
   backend: z.enum(["scan", "fts5"]),
   index_state: z.enum(["bypassed", "missing", "unavailable", "current", "stale"]),
+});
+
+const locator = z.strictObject({ case_id: id, entry_id: id });
+const lesson = z.strictObject({
+  statement: z.string().min(1).max(4096),
+  applies_when: z.string().min(1).max(2048),
+  limitations: z.string().min(1).max(2048),
+  evidence_ids: z.array(id).min(1).max(128),
+  supersedes: id.nullable().optional(),
+  external_evidence: z.array(locator).max(8).optional(),
+});
+export const publishLesson = z.strictObject({
+  case_id: id, author: z.string().min(1).max(256), lesson, request_id: requestId,
+});
+export const lessonView = locator.extend({
+  author: z.string(), created_at: z.string(), lesson,
+  follow_ups: z.array(z.strictObject({
+    entry_id: id, relation: z.enum(["verifies", "contradicts", "supersedes"]),
+    kind: z.string(), created_at: z.string(),
+  })),
+  has_more_follow_ups: z.boolean(),
+  resolved_evidence: z.array(searchHit),
 });

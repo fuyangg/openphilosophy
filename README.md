@@ -6,7 +6,7 @@
   <a href="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml"><img src="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-86efac?labelColor=17252a" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/core-Rust-f5b98b?labelColor=17252a" alt="Rust core" />
-  <img src="https://img.shields.io/badge/status-v0.3_preview-a5b4fc?labelColor=17252a" alt="v0.3 development preview" />
+  <img src="https://img.shields.io/badge/status-v0.4_preview-a5b4fc?labelColor=17252a" alt="v0.4 development preview" />
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 | **Local-first** | SQLite transactions keep each write atomic in a local database. |
 | **Model-agnostic** | Open entry kinds and a JSON CLI work with human or agent workflows. |
 
-**v0.3 development preview.** [Search evidence and export a portable snapshot](spec/v0.3.md). Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
+**v0.4 development preview.** [Record a lesson and trace later counterexamples](spec/v0.4.md). [Search evidence and export a portable snapshot](spec/v0.3.md). Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
 
 ## Quick start
 
@@ -173,6 +173,7 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 - [x] Published Case status with evidence links and newest-first history
 - [x] Offline cloud experience import and project-scoped MCP ingestion
 - [x] [Search Entry content in one Case with optional FTS5](spec/v0.3.md)
+- [x] [Scoped lessons, later challenges and opt-in external evidence](spec/v0.4.md)
 - [ ] Explore authenticated shared agent workflows
 
 Feedback from real investigations is welcome in [Issues](https://github.com/fuyangg/openphilosophy/issues). Include the command, expected behavior, and a small reproducible example.
