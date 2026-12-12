@@ -1,11 +1,17 @@
+mod lesson;
+pub use lesson::{EvidenceLocator, FollowUp, Lesson, LessonView};
+mod archive;
+mod search;
 use crate::{
     Case, CasePage, CaseStatus, CaseSummary, CaseWithStatus, Entry, Error, HistoryOrder,
     HistoryPage, NewCase, NewEntry, PublishedStatus, Repository,
     model::{STATUS_KIND, STATUS_PREFIX, bounded, encode, valid_id},
 };
+pub use archive::ArchiveSummary;
 use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
+pub use search::{IndexStatus, KnowledgeIndex, SearchHit, SearchPage};
 use std::{path::Path, time::Duration};
 
 pub struct SqliteRepository {
@@ -120,22 +126,23 @@ impl SqliteRepository {
         input: NewEntry,
         request_id: Option<&str>,
     ) -> Result<Entry, Error> {
+        self.append_scoped(input, request_id, &[])
+    }
+
+    fn append_scoped(
+        &mut self,
+        input: NewEntry,
+        request_id: Option<&str>,
+        sources: &[String],
+    ) -> Result<Entry, Error> {
         check_request_id(request_id)?;
         let entry = Entry::create(input)?;
-        if entry.kind == STATUS_KIND
-            && let Some(content) = entry.content.strip_prefix(STATUS_PREFIX)
-        {
-            let status: CaseStatus = serde_json::from_str(content)?;
-            if status.references()? != entry.references {
-                return Err(Error::Validation(
-                    "status entry references must match its evidence".into(),
-                ));
-            }
-        }
+        validate_status(&entry)?;
         let json = encode(&entry)?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        lesson::validate_lesson(&tx, &entry, sources)?;
         if let Some(result) = prior_write(&tx, request_id)? {
             let original: Entry = decode_result(result.entry)?;
             if original.case_id == entry.case_id
@@ -359,6 +366,20 @@ impl SqliteRepository {
             next_cursor,
         })
     }
+}
+
+fn validate_status(entry: &Entry) -> Result<(), Error> {
+    if entry.kind == STATUS_KIND
+        && let Some(content) = entry.content.strip_prefix(STATUS_PREFIX)
+    {
+        let status: CaseStatus = serde_json::from_str(content)?;
+        if status.references()? != entry.references {
+            return Err(Error::Validation(
+                "status entry references must match its evidence".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn check_limit(limit: usize) -> Result<(), Error> {

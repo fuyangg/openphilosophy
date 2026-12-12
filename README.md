@@ -6,7 +6,7 @@
   <a href="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml"><img src="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-86efac?labelColor=17252a" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/core-Rust-f5b98b?labelColor=17252a" alt="Rust core" />
-  <img src="https://img.shields.io/badge/status-v0.2_preview-a5b4fc?labelColor=17252a" alt="v0.2 development preview" />
+  <img src="https://img.shields.io/badge/status-v0.4_preview-a5b4fc?labelColor=17252a" alt="v0.4 development preview" />
 </p>
 
 <p align="center">
@@ -36,7 +36,7 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 | **Local-first** | SQLite transactions keep each write atomic in a local database. |
 | **Model-agnostic** | Open entry kinds and a JSON CLI work with human or agent workflows. |
 
-**v0.2 development preview.** Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
+**v0.4 development preview.** [Record a lesson and trace later counterexamples](spec/v0.4.md). [Search evidence and export a portable snapshot](spec/v0.3.md). Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
 
 ## Quick start
 
@@ -82,7 +82,7 @@ To revise a finding, append a new entry with a reference such as
 
 ## Connect an agent
 
-The local stdio server exposes four read tools for finding Cases, reading status and history, and following references. Start it with `--allow-write` to create Cases, append entries, and publish status. Reuse the same `request_id` and payload to retry a write without creating a duplicate. See the [MCP setup guide](docs/mcp.md) and [TypeScript client guide](docs/typescript.md).
+The local stdio server exposes read tools for finding Cases, reading status and history, and following references. Start it with `--allow-write` to create Cases, append entries, and publish status. Reuse the same `request_id` and payload to retry a write without creating a duplicate. See the [MCP setup guide](docs/mcp.md) and [TypeScript client guide](docs/typescript.md).
 
 ### Resume an investigation
 
@@ -168,11 +168,12 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 - [x] Rust library, local SQLite storage, and JSON CLI
 - [x] Runnable debugging and Casson invariant examples
 - [x] [Validate the record model through longer investigations](docs/validation.md)
-- [ ] Add explicit export and migration tools
+- [x] [Export and restore a portable snapshot](spec/v0.3.md)
 - [x] Case discovery, write retries, TypeScript client, and local stdio MCP
 - [x] Published Case status with evidence links and newest-first history
 - [x] Offline cloud experience import and project-scoped MCP ingestion
-- [ ] Add full-text search within a Case
+- [x] [Search Entry content in one Case with optional FTS5](spec/v0.3.md)
+- [x] [Scoped lessons, later challenges and opt-in external evidence](spec/v0.4.md)
 - [ ] Explore authenticated shared agent workflows
 
 Feedback from real investigations is welcome in [Issues](https://github.com/fuyangg/openphilosophy/issues). Include the command, expected behavior, and a small reproducible example.

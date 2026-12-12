@@ -2,8 +2,8 @@
 
 use clap::{Parser, Subcommand, ValueEnum};
 use ophi_core::{
-    CaseStatus, Error, HistoryOrder, MAX_RECORD_BYTES, NewCase, NewEntry, Repository,
-    SqliteRepository,
+    CaseStatus, Error, HistoryOrder, KnowledgeIndex, MAX_RECORD_BYTES, NewCase, NewEntry,
+    Repository, SqliteRepository,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -31,6 +31,17 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Write a portable JSON Lines snapshot to a new file.
+    Export { path: PathBuf },
+    /// Restore a snapshot to a new --db path.
+    Restore { path: PathBuf },
+    /// Maintain a disposable Case-local index.
+    Index {
+        #[arg(value_enum)]
+        action: IndexAction,
+        case_id: String,
+    },
+
     Case {
         #[command(subcommand)]
         command: CaseCommand,
@@ -43,6 +54,29 @@ enum Command {
 
 #[derive(Subcommand)]
 enum CaseCommand {
+    /// Read a lesson and its later checks, counterexamples and revisions.
+    Lesson {
+        case_id: String,
+        entry_id: String,
+        #[arg(long)]
+        allow_source: Vec<String>,
+    },
+    /// Append an evidence-backed lesson from JSON on stdin.
+    PublishLesson {
+        #[arg(long)]
+        allow_source: Vec<String>,
+    },
+    /// Find a literal substring in Entry content, newest first.
+    Search {
+        case_id: String,
+        #[arg(long)]
+        query: String,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+    },
+
     /// Create a Case; omit --title to read {"title":"..."} from stdin.
     Create {
         #[arg(long)]
@@ -77,6 +111,13 @@ enum CaseCommand {
         #[arg(long, value_enum, default_value = "oldest-first")]
         order: HistorySort,
     },
+}
+
+#[derive(Clone, ValueEnum)]
+enum IndexAction {
+    Status,
+    Sync,
+    Rebuild,
 }
 
 #[derive(Clone, ValueEnum)]
@@ -128,6 +169,15 @@ struct AppendEntryRequest {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct PublishLessonRequest {
+    case_id: String,
+    author: String,
+    lesson: ophi_core::Lesson,
+    request_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PublishStatusRequest {
     case_id: String,
     author: String,
@@ -147,6 +197,74 @@ fn require_writable(read_only: bool) -> Result<(), Error> {
 fn run(cli: Cli) -> Result<Value, Error> {
     // Parse write requests before opening or initializing the database.
     match cli.command {
+        Command::Case {
+            command:
+                CaseCommand::Lesson {
+                    case_id,
+                    entry_id,
+                    allow_source,
+                },
+        } => Ok(serde_json::to_value(
+            SqliteRepository::open_read_only(cli.db)?.get_lesson(
+                &case_id,
+                &entry_id,
+                &allow_source,
+            )?,
+        )?),
+        Command::Case {
+            command: CaseCommand::PublishLesson { allow_source },
+        } => {
+            require_writable(cli.read_only)?;
+            let req: PublishLessonRequest = input()?;
+            Ok(serde_json::to_value(
+                SqliteRepository::open(cli.db)?.publish_lesson(
+                    req.case_id,
+                    req.author,
+                    req.lesson,
+                    req.request_id.as_deref(),
+                    &allow_source,
+                )?,
+            )?)
+        }
+        Command::Export { path } => {
+            require_writable(cli.read_only)?;
+            Ok(serde_json::to_value(
+                SqliteRepository::open_read_only(cli.db)?.export_archive(&path)?,
+            )?)
+        }
+        Command::Restore { path } => {
+            require_writable(cli.read_only)?;
+            Ok(serde_json::to_value(SqliteRepository::restore_archive(
+                &path, &cli.db,
+            )?)?)
+        }
+        Command::Index { action, case_id } => {
+            let repo = SqliteRepository::open_read_only(cli.db)?;
+            let status = match action {
+                IndexAction::Status => repo.index_status(&case_id)?,
+                IndexAction::Sync | IndexAction::Rebuild => {
+                    require_writable(cli.read_only)?;
+                    repo.sync_index(&case_id, matches!(action, IndexAction::Rebuild))?
+                }
+            };
+            Ok(serde_json::to_value(status)?)
+        }
+        Command::Case {
+            command:
+                CaseCommand::Search {
+                    case_id,
+                    query,
+                    kind,
+                    limit,
+                },
+        } => Ok(serde_json::to_value(
+            SqliteRepository::open_read_only(cli.db)?.search(
+                &case_id,
+                &query,
+                kind.as_deref(),
+                limit,
+            )?,
+        )?),
         Command::Case {
             command: CaseCommand::Create { title, request_id },
         } => {

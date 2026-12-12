@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { OphiClient } from "../dist/client.js";
 import { call, session } from "../test-support/mcp.mjs";
 
-const readTools = ["ophi_list_cases", "ophi_get_case", "ophi_get_history", "ophi_get_entry"];
+const readTools = ["ophi_get_lesson", "ophi_search_entries", "ophi_list_cases", "ophi_get_case", "ophi_get_history", "ophi_get_entry"];
 
 async function withDatabase(run) {
   const dir = await mkdtemp(join(tmpdir(), "ophi-mcp-"));
@@ -37,7 +37,7 @@ test("a new MCP session resumes Casson by title and concurrent retries append on
     await session(db, true, async (client) => {
       const { tools } = await client.listTools();
       assert.deepEqual(tools.map((tool) => tool.name).sort(),
-        [...readTools, "ophi_create_case", "ophi_append_entry", "ophi_publish_status"].sort());
+        [...readTools, "ophi_publish_lesson", "ophi_create_case", "ophi_append_entry", "ophi_publish_status"].sort());
       const creation = { title: "Casson invariant of +1 trefoil surgery", request_id: randomUUID() };
       const investigation = await call(client, "ophi_create_case", creation);
       assert.deepEqual(await call(client, "ophi_create_case", creation), investigation);
@@ -200,6 +200,100 @@ test("resume from a published status and page newer history in append order reve
       const state = await call(client, "ophi_get_case", { case_id: caseId, include_status: true });
       assert.deepEqual(state.current_status, next);
       assert.equal(state.has_newer_entries, false);
+    });
+  });
+});
+
+test("scoped search exposes only literal matches from the configured Case", async () => {
+  await withDatabase(async (db) => {
+    const writer = new OphiClient({ db, allowWrite: true });
+    const allowed = await writer.createCase({ title: "allowed" });
+    const other = await writer.createCase({ title: "other" });
+    const input = { author: "tester", kind: "result", content: "数据库锁超时" };
+    const entry = await writer.appendEntry({ ...input, case_id: allowed.id });
+    await writer.appendEntry({ ...input, case_id: other.id });
+    await session(db, false, async (client) => {
+      assert.deepEqual((await client.listTools()).tools.map(t => t.name), ["ophi_search_entries"]);
+      const args = { case_id: allowed.id, query: "超时" };
+      const result = await call(client, "ophi_search_entries", args);
+      assert.deepEqual(result.hits.map(h => h.entry_id), [entry.id]);
+      for (const change of [{ case_id: other.id }, { limit: 11 }]) {
+        const denied = await client.callTool({ name: "ophi_search_entries", arguments: { ...args, ...change } });
+        assert.equal(denied.isError, true);
+      }
+    }, ["--search-case", allowed.id]);
+  });
+});
+
+test("lessons preserve evidence, show challenges and recheck source grants on every session", async () => {
+  await withDatabase(async (db) => {
+    const writer = new OphiClient({ db, allowWrite: true });
+    const { id: case_id } = await writer.createCase({ title: "pool" });
+    const source = await writer.createCase({ title: "other" });
+    const base = { case_id, author: "reporter" };
+    const local = await writer.appendEntry({ ...base, kind: "failure", content: "lease timeout" });
+    const foreign = await writer.appendEntry({
+      ...base, case_id: source.id, kind: "experiment", content: "other project result",
+    });
+    const locator = { case_id: source.id, entry_id: foreign.id };
+    const lesson = {
+      statement: "Release the lease in finally",
+      applies_when: "pool lease held by a handler",
+      limitations: "saturation still possible",
+      evidence_ids: [local.id],
+      external_evidence: [locator],
+    };
+    const body = { ...base, lesson, request_id: randomUUID() };
+    await assert.rejects(writer.publishLesson(body), { code: "invalid_input" });
+    const allowed = new OphiClient({ db, allowWrite: true, evidenceCases: [source.id] });
+    const second = await writer.appendEntry({ ...base, kind: "test", content: "second local record" });
+    await assert.rejects(allowed.publishLesson({ ...body, lesson: {
+      ...lesson, external_evidence: [{ ...locator, entry_id: second.id }],
+    } }), { code: "not_found" });
+    await assert.rejects(allowed.publishLesson({ ...body, lesson: {
+      ...lesson, external_evidence: [{ ...locator, entry_id: local.id }],
+    } }), { code: "invalid_input" });
+    await assert.rejects(allowed.publishLesson({ ...body, lesson: {
+      ...lesson, evidence_ids: [foreign.id], external_evidence: [],
+    } }), { code: "invalid_reference" });
+    await assert.rejects(allowed.publishLesson({ ...body, lesson: {
+      ...lesson, supersedes: local.id,
+    } }), { code: "invalid_input" });
+
+    let original;
+    await session(db, true, async (client) => {
+      original = await call(client, "ophi_publish_lesson", body);
+      assert.deepEqual(await call(client, "ophi_publish_lesson", body), original);
+      assert.deepEqual(original.references, [{ relation: "based_on", target_id: local.id }]);
+      assert.ok(!original.content.includes(foreign.content));
+      const view = await call(client, "ophi_get_lesson", { case_id, entry_id: original.id });
+      assert.equal(view.resolved_evidence[0].excerpt, foreign.content);
+    }, ["--evidence-case", source.id]);
+
+    await assert.rejects(writer.appendEntry({ ...base, kind: "lesson", content: original.content,
+      references: original.references }), { code: "invalid_input" });
+    const check = await writer.appendEntry({ ...base, kind: "verification", content: "test passes",
+      references: [{ target_id: original.id, relation: "verifies" }] });
+    const challenge = await writer.appendEntry({ ...base, kind: "counterexample", content: "burst still saturates",
+      references: [{ target_id: original.id, relation: "contradicts" }] });
+    const revised = await writer.publishLesson({ ...base, lesson: {
+      ...lesson, statement: "Bound concurrency too", evidence_ids: [challenge.id],
+      supersedes: original.id, external_evidence: [],
+    } });
+    await session(db, false, async (client) => {
+      const view = await call(client, "ophi_get_lesson", { case_id, entry_id: original.id });
+      assert.deepEqual(view.resolved_evidence, []);
+      assert.deepEqual(view.follow_ups.map(link => [link.relation, link.entry_id]), [
+        ["supersedes", revised.id], ["contradicts", challenge.id], ["verifies", check.id],
+      ]);
+      assert.deepEqual(await writer.getEntry(original.id), original);
+      const hits = await writer.searchEntries({ case_id, query: "Release", kind: "lesson" });
+      assert.deepEqual(hits.hits.map(h => h.entry_id), [original.id]);
+      await assert.rejects(writer.getLesson(source.id, original.id), { code: "not_found" });
+      const denied = await client.callTool({ name: "ophi_get_lesson", arguments: {
+        case_id, entry_id: original.id, evidenceCases: [source.id],
+      } });
+      assert.equal(denied.isError, true);
     });
   });
 });

@@ -1,6 +1,6 @@
 # TypeScript client
 
-The package provides a typed client for `ophi` and installs the `ophi-mcp` and `ophi-import-experience` executables. Use Node.js 24 to match CI. Node.js 22 and newer are supported. Install the [v0.2 CLI](cli.md) from the same revision, then build the package from the repository root:
+The package provides a typed client for `ophi` and installs the `ophi-mcp` and `ophi-import-experience` executables. Use Node.js 24 to match CI. Node.js 22 and newer are supported. Install the [matching CLI](cli.md) from the same revision, then build the package from the repository root:
 
 ```sh
 npm --prefix packages/typescript ci
@@ -41,3 +41,11 @@ Use `getCaseWithStatus(caseId)` to retrieve the latest published status and `has
 For development reports, use the [experience importer or project-scoped MCP tool](cloud-experience.md).
 
 The client validates the protocol envelope and returns typed records. `OphiError.code` preserves CLI error codes, including `request_conflict`. The adapter supplies its own codes for transport failures such as `cli_unavailable` and `response_too_large`. CLI calls time out after 30 seconds. Responses are capped at 16 MiB. Use a smaller page if a history response exceeds that limit.
+
+## Search evidence
+
+Use `await client.searchEntries({ case_id, query: "held_after_drain", limit: 5 })`. Each hit includes an excerpt, references and an `entry_id` for `client.getEntry`. The optional `kind` restricts results before the limit. See [search and recovery](../spec/v0.3.md).
+
+## Lessons
+
+Call `client.publishLesson({ case_id, author, lesson, request_id })` with write access. Use `client.getLesson(case_id, entry.id)` to review later checks. Configure `evidenceCases` in the client constructor to enable [external evidence](../spec/v0.4.md).

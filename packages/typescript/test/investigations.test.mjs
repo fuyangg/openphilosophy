@@ -120,13 +120,16 @@ test("long investigations survive ten write sessions and a separate read-only au
 
   await session(db, false, async (client) => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 4);
+    assert.equal(tools.length, 6);
     assert.equal(retries, 8);
     const bodyOnlyMatch = await call(client, "ophi_list_cases", { query: "held_after_drain" });
     assert.deepEqual(bodyOnlyMatch.cases, []);
     for (const [investigation, expected] of originals) {
       const found = await findCase(client, investigation);
       const history = await readHistory(client, found.id);
+      const search = await call(client, "ophi_search_entries", { case_id: found.id, query: "held_after_drain" });
+      assert.deepEqual(search.hits.map(hit => hit.entry_id),
+        history.filter(entry => entry.content.includes("held_after_drain")).reverse().map(entry => entry.id));
       assert.equal(history.length, 20);
       assert.deepEqual(history, expected);
 

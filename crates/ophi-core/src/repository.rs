@@ -14,6 +14,8 @@ pub enum Error {
     UnsupportedSchema(i64),
     #[error("storage error: {0}")]
     Storage(#[from] rusqlite::Error),
+    #[error("file error: {0}")]
+    Io(#[from] std::io::Error),
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
 }
@@ -26,7 +28,7 @@ impl Error {
             Self::InvalidReference(_) => "invalid_reference",
             Self::RequestConflict => "request_conflict",
             Self::UnsupportedSchema(_) => "unsupported_schema",
-            Self::Storage(_) => "storage_error",
+            Self::Storage(_) | Self::Io(_) => "storage_error",
         }
     }
 }
