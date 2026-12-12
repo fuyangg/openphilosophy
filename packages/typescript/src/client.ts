@@ -3,9 +3,11 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import {
   caseList, casePage, caseRecord, caseStatus, caseWithStatus, entryRecord, historyPage,
-  historyQuery, id, newCase, newEntry, publishedStatus, publishStatus,
+  searchQuery, searchPage, historyQuery, id, newCase, newEntry, publishedStatus, publishStatus,
 } from "./schema.js";
 
+export type SearchQuery = z.infer<typeof searchQuery>;
+export type SearchPage = z.infer<typeof searchPage>;
 export type Case = z.infer<typeof caseRecord>;
 export type CaseStatus = z.infer<typeof caseStatus>;
 export type CaseWithStatus = z.infer<typeof caseWithStatus>;
@@ -64,6 +66,13 @@ export class OphiClient {
     this.#db = resolve(options.db);
     this.#executable = options.executable ?? "ophi";
     this.#allowWrite = options.allowWrite ?? false;
+  }
+
+  async searchEntries(options: SearchQuery): Promise<SearchPage> {
+    const { case_id, query, kind, limit = 10 } = parse(searchQuery, options);
+    const args = ["case", "search", case_id, `--query=${query}`, `--limit=${limit}`];
+    if (kind !== undefined) args.push(`--kind=${kind}`);
+    return this.#run(args, searchPage);
   }
 
   async listCases(options: CaseList = {}): Promise<CasePage> {

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { OphiClient } from "../dist/client.js";
 import { call, session } from "../test-support/mcp.mjs";
 
-const readTools = ["ophi_list_cases", "ophi_get_case", "ophi_get_history", "ophi_get_entry"];
+const readTools = ["ophi_search_entries", "ophi_list_cases", "ophi_get_case", "ophi_get_history", "ophi_get_entry"];
 
 async function withDatabase(run) {
   const dir = await mkdtemp(join(tmpdir(), "ophi-mcp-"));
@@ -201,5 +201,26 @@ test("resume from a published status and page newer history in append order reve
       assert.deepEqual(state.current_status, next);
       assert.equal(state.has_newer_entries, false);
     });
+  });
+});
+
+test("scoped search exposes only literal matches from the configured Case", async () => {
+  await withDatabase(async (db) => {
+    const writer = new OphiClient({ db, allowWrite: true });
+    const allowed = await writer.createCase({ title: "allowed" });
+    const other = await writer.createCase({ title: "other" });
+    const input = { author: "tester", kind: "result", content: "数据库锁超时" };
+    const entry = await writer.appendEntry({ ...input, case_id: allowed.id });
+    await writer.appendEntry({ ...input, case_id: other.id });
+    await session(db, false, async (client) => {
+      assert.deepEqual((await client.listTools()).tools.map(t => t.name), ["ophi_search_entries"]);
+      const args = { case_id: allowed.id, query: "超时" };
+      const result = await call(client, "ophi_search_entries", args);
+      assert.deepEqual(result.hits.map(h => h.entry_id), [entry.id]);
+      for (const change of [{ case_id: other.id }, { limit: 11 }]) {
+        const denied = await client.callTool({ name: "ophi_search_entries", arguments: { ...args, ...change } });
+        assert.equal(denied.isError, true);
+      }
+    }, ["--search-case", allowed.id]);
   });
 });

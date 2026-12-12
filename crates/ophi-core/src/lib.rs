@@ -10,3 +10,4 @@ pub use model::{
 };
 pub use repository::{Error, Repository};
 pub use sqlite::SqliteRepository;
+pub use sqlite::{ArchiveSummary, IndexStatus, KnowledgeIndex, SearchHit, SearchPage};

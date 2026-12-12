@@ -5,10 +5,10 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const server = fileURLToPath(new URL("../dist/mcp.js", import.meta.url));
 
-export async function session(db, allowWrite, run) {
+export async function session(db, allowWrite, run, extraArgs = []) {
   const installedServer = process.env.OPHI_MCP;
   const args = installedServer ? [] : [server];
-  args.push("--db", db);
+  args.push("--db", db, ...extraArgs);
   if (process.env.OPHI_CLI) args.push("--ophi", process.env.OPHI_CLI);
   if (allowWrite) args.push("--allow-write");
   const transport = new StdioClientTransport({ command: installedServer || process.execPath, args });

@@ -70,3 +70,17 @@ export const historyQuery = z.strictObject({
   limit: z.number().int().min(1).max(1000).optional(),
   order: z.enum(["oldest_first", "newest_first"]).optional(),
 });
+
+export const searchQuery = z.strictObject({
+  case_id: id, query: z.string().min(1).max(512),
+  kind: z.string().min(1).max(128).optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
+});
+export const searchPage = z.strictObject({
+  hits: z.array(z.strictObject({
+    entry_id: id, case_id: id, kind: z.string(), created_at: z.string(),
+    excerpt: z.string(), references: z.array(reference),
+  })),
+  backend: z.enum(["scan", "fts5"]),
+  index_state: z.enum(["bypassed", "missing", "unavailable", "current", "stale"]),
+});

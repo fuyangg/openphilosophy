@@ -114,4 +114,4 @@ Each write is atomic. Multiple local processes may use the same database; SQLite
 
 Requests and serialized records are each limited to 1 MiB. Unknown JSON fields are rejected. Field lengths, reference counts, error codes, and schema versions are specified in the [base protocol](../spec/v0.1.md) and its [v0.2 additions](../spec/v0.2.md).
 
-Keep the database file and its IDs for later sessions. Use SQLite-aware backups or close all writers before copying the database. The v0.2 CLI upgrades older databases automatically when opening them in writable mode. General-purpose database export and restore are planned. To append a reviewed development report to one Case, use the separate [experience importer](cloud-experience.md).
+Keep the database file and its IDs for later sessions. Use SQLite-aware backups or close all writers before copying the database. The CLI upgrades older databases automatically when opening them in writable mode. See [Case search, local indexing and portable backups](../spec/v0.3.md) for the new commands. To append a reviewed development report to one Case, use the separate [experience importer](cloud-experience.md).

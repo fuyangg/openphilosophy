@@ -139,3 +139,59 @@ fn case_creation_accepts_json_stdin() {
     ));
     assert_eq!(value["title"], "Mathematics");
 }
+
+#[test]
+fn local_search_and_snapshot_commands_respect_read_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("source.db");
+    let dest = dir.path().join("dest.db");
+    let path = dir.path().join("snapshot.jsonl");
+    let file = path.to_str().unwrap();
+    let c = data(run(&db, &["case", "create", "--title", "Test"], None));
+    let id = c["id"].as_str().unwrap();
+    let input = json!({"case_id":id,"author":"a","kind":"note","content":"命中 ophi_get_case"});
+    let e = data(run(
+        &db,
+        &["entry", "append"],
+        Some(input.to_string().as_bytes()),
+    ));
+    for args in [
+        vec!["--read-only", "index", "sync", id],
+        vec!["--read-only", "export", file],
+    ] {
+        assert!(!run(&db, &args, None).status.success());
+    }
+    assert!(!path.exists());
+    assert_eq!(
+        data(run(&db, &["index", "status", id], None))["state"],
+        "missing"
+    );
+    for action in ["sync", "rebuild"] {
+        assert_eq!(
+            data(run(&db, &["index", action, id], None))["state"],
+            "current"
+        );
+    }
+    let search = [
+        "--read-only",
+        "case",
+        "search",
+        id,
+        "--query",
+        "ophi_get_case",
+    ];
+    let found = data(run(&db, &search, None));
+    assert_eq!(found["backend"], "fts5");
+    assert_eq!(found["hits"][0]["entry_id"], e["id"]);
+    let archive = data(run(&db, &["export", file], None));
+    assert!(
+        !run(&dest, &["--read-only", "restore", file], None)
+            .status
+            .success()
+    );
+    assert!(!dest.exists());
+    assert_eq!(data(run(&dest, &["restore", file], None)), archive);
+    let restored = data(run(&dest, &search, None));
+    assert_eq!(restored["backend"], "scan");
+    assert_eq!(restored["hits"], found["hits"]);
+}

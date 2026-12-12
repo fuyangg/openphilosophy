@@ -3,7 +3,7 @@ members = ["crates/ophi-core", "crates/ophi-cli"]
 resolver = "2"
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 
@@ -12,6 +12,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 uuid = { version = "1", features = ["v4"] }
-time = { version = "0.3", features = ["formatting"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 clap = { version = "4", features = ["derive"] }
