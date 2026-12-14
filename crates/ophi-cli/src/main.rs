@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+#[cfg(feature = "dashboard")]
+mod dashboard;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use ophi_core::{
@@ -31,6 +33,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Serve a read-only web dashboard for an existing database.
+    #[cfg(feature = "dashboard")]
+    Dashboard {
+        #[arg(long, default_value_t = 8787)]
+        port: u16,
+        /// Listen on all interfaces inside Docker. Publish only to host loopback.
+        #[arg(long)]
+        container: bool,
+    },
     /// Write a portable JSON Lines snapshot to a new file.
     Export { path: PathBuf },
     /// Restore a snapshot to a new --db path.
@@ -197,6 +208,8 @@ fn require_writable(read_only: bool) -> Result<(), Error> {
 fn run(cli: Cli) -> Result<Value, Error> {
     // Parse write requests before opening or initializing the database.
     match cli.command {
+        #[cfg(feature = "dashboard")]
+        Command::Dashboard { port, container } => dashboard::serve(cli.db, port, container),
         Command::Case {
             command:
                 CaseCommand::Lesson {

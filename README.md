@@ -40,7 +40,13 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 
 ## Quick start
 
-Requires Rust stable and a C compiler to build the bundled SQLite library.
+**[Dashboard, prebuilt binaries and Docker](docs/dashboard.md)** · Use a dashboard-enabled
+release archive for a single executable with the responsive Vue 3 viewer built in.
+Run `./ophi --db ./history.db dashboard` with an existing database, then open
+[127.0.0.1:8787](http://127.0.0.1:8787/). The viewer is read-only and can see
+every Case in that database. Keep it on loopback.
+
+To build the CLI alone from source, install Rust stable and a C compiler for bundled SQLite.
 
 ```bash
 git clone https://github.com/fuyangg/openphilosophy.git
