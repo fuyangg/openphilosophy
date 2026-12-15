@@ -1,0 +1,12 @@
+**
+!target/
+target/*
+!target/release/
+target/release/*
+!target/release/ophi
+!LICENSE
+!packages/
+packages/*
+!packages/dashboard/
+packages/dashboard/*
+!packages/dashboard/NOTICE

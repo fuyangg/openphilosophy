@@ -1,0 +1,59 @@
+name: Distribute
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: startsWith(github.event.release.tag_name, 'v')
+    permissions:
+      contents: write
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.24.0'
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - name: Build and verify archive executable
+        run: |
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]]
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python scripts/package.py
+            python packages/dashboard/smoke.py target/release/ophi.exe
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            python3 scripts/package.py --docker
+            python3 packages/dashboard/smoke.py target/release/ophi
+          else
+            python3 scripts/package.py
+            python3 packages/dashboard/smoke.py target/release/ophi
+          fi
+      - name: Attach binary and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" target/dist/*
+      - name: Push versioned Linux image
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$TAG"
+          docker tag ophi:local "$image"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"

@@ -11,4 +11,5 @@ pub use model::{
 pub use repository::{Error, Repository};
 pub use sqlite::SqliteRepository;
 pub use sqlite::{ArchiveSummary, IndexStatus, KnowledgeIndex, SearchHit, SearchPage};
+pub use sqlite::{CaseActivity, EntryGraph, EntryPreview, Overview, PreviewPage, RelatedEntry};
 pub use sqlite::{EvidenceLocator, FollowUp, Lesson, LessonView};
