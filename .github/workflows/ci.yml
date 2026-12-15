@@ -23,6 +23,14 @@ jobs:
       - run: npm --prefix packages/typescript ci
       - run: PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test
       - run: npm --prefix packages/typescript audit --audit-level=high
+      - run: npm --prefix packages/dashboard ci
+      - run: npm --prefix packages/dashboard audit --audit-level=high
+      - run: npm --prefix packages/dashboard run build
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo build --bin ophi --features dashboard --locked
+      - run: python3 packages/dashboard/smoke.py target/debug/ophi
+      - run: packages/dashboard/node_modules/.bin/playwright install --with-deps chromium --only-shell
+      - run: node packages/dashboard/browser.test.mjs
   audit:
     runs-on: ubuntu-latest
     steps:

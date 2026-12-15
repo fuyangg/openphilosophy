@@ -8,3 +8,5 @@
 
 /packages/typescript/node_modules/
 /packages/typescript/dist/
+/packages/dashboard/node_modules/
+/packages/dashboard/dist/

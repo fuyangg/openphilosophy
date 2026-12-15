@@ -109,7 +109,7 @@ fn entry_in_case(db: &Connection, case_id: &str, id: &str) -> Result<Entry, Erro
     Ok(serde_json::from_str(&record)?)
 }
 
-fn decode(e: &Entry) -> Result<Lesson, Error> {
+pub(super) fn decode(e: &Entry) -> Result<Lesson, Error> {
     let body = e
         .content
         .strip_prefix(PREFIX)
