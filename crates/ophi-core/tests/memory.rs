@@ -280,3 +280,31 @@ fn preserve_short_claims_when_only_the_end_matches() {
     let page = db.recall(query(&case)).unwrap();
     assert_eq!(page.hits[1].excerpt, text);
 }
+
+#[test]
+fn compact_windows_keep_the_match_and_avoid_one_hit_pages() {
+    let mut db = SqliteRepository::open(":memory:").unwrap();
+    let case = create(&mut db);
+    let first = db.remember(input(&batch(&case))).unwrap();
+    let mut payload = batch(&case);
+    for item in payload["changes"].as_array_mut().unwrap() {
+        item["content"] = json!(format!("{}keyword{}", "x".repeat(130), "y".repeat(130)));
+        item["references"] = json!([{"target_id":first.entry_ids[0],"relation":"based_on"},
+                                    {"target_id":first.entry_ids[1],"relation":"based_on"}]);
+    }
+    db.remember(input(&payload)).unwrap();
+    let page = db
+        .recall(Recall {
+            task: "keyword".into(),
+            budget_tokens: None,
+            ..query(&case)
+        })
+        .unwrap();
+    assert_eq!(page.hits.len(), 2);
+    assert!(page.next_cursor.is_none());
+    assert!(serde_json::to_vec(&page).unwrap().len() <= 800);
+    for item in page.hits {
+        assert!(item.excerpt.contains("keyword"));
+        assert_eq!(item.evidence_ids, first.entry_ids);
+    }
+}

@@ -10,14 +10,14 @@ pub struct Recall {
     pub after: Option<String>,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct Correction {
     pub entry_id: String,
     pub relation: String,
     pub excerpt: String,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct RecallHit {
     pub entry_id: String,
     pub kind: String,
@@ -27,7 +27,7 @@ pub struct RecallHit {
     pub more_links: bool,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct RecallPage {
     pub status_id: Option<String>,
     pub has_newer_entries: bool,
@@ -48,8 +48,8 @@ fn cursor(after: Option<&str>) -> Result<(i64, i64), Error> {
     }
 }
 
-fn snippet(text: &str, terms: &[String]) -> String {
-    if text.chars().nth(160).is_none() {
+fn snippet(text: &str, terms: &[String], length: usize) -> String {
+    if text.chars().nth(length).is_none() {
         return text.to_owned();
     }
     let folded = text.to_ascii_lowercase();
@@ -61,9 +61,9 @@ fn snippet(text: &str, terms: &[String]) -> String {
     let start = text[..pos]
         .char_indices()
         .rev()
-        .nth(24)
+        .nth(24.min(length / 3))
         .map_or(0, |(i, _)| i);
-    text[start..].chars().take(160).collect()
+    text[start..].chars().take(length).collect()
 }
 
 // Rebuild each hit from the same source snapshot. Inbound corrections can be
@@ -82,9 +82,10 @@ fn hit(db: &Connection, case_id: &str, id: &str, terms: &[String]) -> Result<Rec
                 lesson.statement, lesson.applies_when, lesson.limitations
             ),
             terms,
+            160,
         )
     } else {
-        snippet(&entry.content, terms)
+        snippet(&entry.content, terms, 160)
     };
     let mut corrections = vec![];
     let mut stmt = db.prepare(
@@ -128,7 +129,7 @@ fn hit(db: &Connection, case_id: &str, id: &str, terms: &[String]) -> Result<Rec
 
 impl RecallHit {
     // Never return an unqualified claim just because a correction didn't fit.
-    fn shrink(&mut self) -> bool {
+    fn shrink(&mut self, terms: &[String]) -> bool {
         if self.corrections.len() > 1 {
             self.corrections.pop();
             self.more_links = true;
@@ -136,11 +137,7 @@ impl RecallHit {
             self.evidence_ids.pop();
             self.more_links = true;
         } else if self.excerpt.len() > 48 {
-            self.excerpt = self
-                .excerpt
-                .chars()
-                .take(self.excerpt.chars().count() / 2)
-                .collect();
+            self.excerpt = snippet(&self.excerpt, terms, self.excerpt.chars().count() / 2);
         } else if let Some(link) = self
             .corrections
             .first_mut()
@@ -157,6 +154,30 @@ impl RecallHit {
             return false;
         }
         true
+    }
+}
+
+impl RecallPage {
+    // One unit per compact UTF-8 byte bounds the byte-level BPE token
+    // count, including metadata, JSON escaping and the cursor.
+    fn fits(&self, budget: usize) -> Result<bool, Error> {
+        Ok(serde_json::to_vec(self)?.len() <= budget)
+    }
+
+    // Shorten the excerpts together, keeping all links and correction text.
+    // Leave the previous hits untouched if we need to defer the last hit.
+    fn compact(&mut self, budget: usize, terms: &[String]) -> Result<bool, Error> {
+        let mut candidate = self.clone();
+        for length in [80, 48] {
+            for (small, original) in candidate.hits.iter_mut().zip(&self.hits) {
+                small.excerpt = snippet(&original.excerpt, terms, length);
+            }
+            if candidate.fits(budget)? {
+                *self = candidate;
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 }
 
@@ -224,17 +245,16 @@ impl SqliteRepository {
             let previous = page.next_cursor.take();
             page.next_cursor = (i + 1 < matches.len()).then(|| format!("{rank}:{position}"));
             page.hits.push(hit(&db, &query.case_id, id, &terms)?);
-            // One unit per serialized UTF-8 byte is a conservative upper bound
-            // for byte-level BPE. Include metadata, JSON escaping and the cursor.
-            while serde_json::to_vec(&page)?.len() > budget {
-                if i > 0 {
-                    page.hits.pop();
-                    page.next_cursor = previous;
-                    return Ok(page);
+            if i == 0 {
+                while !page.fits(budget)? {
+                    if !page.hits[0].shrink(&terms) {
+                        return Err(invalid("increase budget_tokens"));
+                    }
                 }
-                if !page.hits[0].shrink() {
-                    return Err(invalid("increase budget_tokens"));
-                }
+            } else if !page.fits(budget)? && !page.compact(budget, &terms)? {
+                page.hits.pop();
+                page.next_cursor = previous;
+                break;
             }
         }
         Ok(page)
