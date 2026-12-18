@@ -65,6 +65,10 @@ enum Command {
 
 #[derive(Subcommand)]
 enum CaseCommand {
+    /// Recall matching evidence within a budget (JSON on stdin).
+    Recall,
+    /// Atomically append a batch and optional status delta (JSON on stdin).
+    Remember,
     /// Read a lesson and its later checks, counterexamples and revisions.
     Lesson {
         case_id: String,
@@ -210,6 +214,23 @@ fn run(cli: Cli) -> Result<Value, Error> {
     match cli.command {
         #[cfg(feature = "dashboard")]
         Command::Dashboard { port, container } => dashboard::serve(cli.db, port, container),
+        Command::Case {
+            command: CaseCommand::Recall,
+        } => {
+            let query = input()?;
+            Ok(serde_json::to_value(
+                SqliteRepository::open_read_only(cli.db)?.recall(query)?,
+            )?)
+        }
+        Command::Case {
+            command: CaseCommand::Remember,
+        } => {
+            require_writable(cli.read_only)?;
+            let request = input()?;
+            Ok(serde_json::to_value(
+                SqliteRepository::open(cli.db)?.remember(request)?,
+            )?)
+        }
         Command::Case {
             command:
                 CaseCommand::Lesson {

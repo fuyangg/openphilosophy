@@ -3,6 +3,7 @@ pub use dashboard::{CaseActivity, EntryGraph, EntryPreview, Overview, PreviewPag
 mod lesson;
 pub use lesson::{EvidenceLocator, FollowUp, Lesson, LessonView};
 mod archive;
+mod memory;
 mod search;
 use crate::{
     Case, CasePage, CaseStatus, CaseSummary, CaseWithStatus, Entry, Error, HistoryOrder,
@@ -10,6 +11,7 @@ use crate::{
     model::{STATUS_KIND, STATUS_PREFIX, bounded, encode, valid_id},
 };
 pub use archive::ArchiveSummary;
+pub use memory::*;
 use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
 };
@@ -157,34 +159,7 @@ impl SqliteRepository {
             }
             return Err(Error::RequestConflict);
         }
-        let exists: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM cases WHERE id=?1)",
-            [&entry.case_id],
-            |r| r.get(0),
-        )?;
-        if !exists {
-            return Err(Error::NotFound {
-                entity: "case",
-                id: entry.case_id,
-            });
-        }
-        for reference in &entry.references {
-            let exists: bool = tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM entries WHERE id=?1 AND case_id=?2)",
-                params![reference.target_id, entry.case_id],
-                |r| r.get(0),
-            )?;
-            if !exists {
-                return Err(Error::InvalidReference(reference.target_id.clone()));
-            }
-        }
-        tx.execute(
-            "INSERT INTO entries (id, case_id, record) VALUES (?1, ?2, ?3)",
-            params![entry.id, entry.case_id, json],
-        )?;
-        for (position, reference) in entry.references.iter().enumerate() {
-            tx.execute("INSERT INTO entry_references (source_id, case_id, position, target_id, relation) VALUES (?1, ?2, ?3, ?4, ?5)", params![entry.id, entry.case_id, position as i64, reference.target_id, reference.relation])?;
-        }
+        insert_entry(&tx, &entry, &json)?;
         remember_write(&tx, request_id, None, Some(&entry.id))?;
         tx.commit()?;
         Ok(entry)
@@ -215,12 +190,16 @@ impl SqliteRepository {
     }
 
     pub fn get_case_with_status(&self, case_id: &str) -> Result<Option<CaseWithStatus>, Error> {
-        valid_id(case_id)?;
-        // Select the status and check its freshness in the same SQLite snapshot.
-        let row = self
-            .connection
-            .query_row(
-                "WITH latest_status AS (
+        case_with_status(&self.connection, case_id)
+    }
+}
+
+fn case_with_status(db: &Connection, case_id: &str) -> Result<Option<CaseWithStatus>, Error> {
+    valid_id(case_id)?;
+    // Select the status and check its freshness in the same SQLite snapshot.
+    let row = db
+        .query_row(
+            "WITH latest_status AS (
                 SELECT seq, record FROM entries WHERE case_id = ?1
                     AND json_extract(record, '$.kind') = ?2
                     AND instr(json_extract(record, '$.content'), ?3) = 1
@@ -229,39 +208,38 @@ impl SqliteRepository {
             SELECT cases.record, latest_status.record,
                 EXISTS(SELECT 1 FROM entries WHERE case_id = ?1 AND seq > latest_status.seq)
             FROM cases LEFT JOIN latest_status ON 1 = 1 WHERE cases.id = ?1",
-                params![case_id, STATUS_KIND, STATUS_PREFIX],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, Option<String>>(1)?,
-                        r.get::<_, bool>(2)?,
-                    ))
-                },
-            )
-            .optional()?;
-        let Some((case_json, status_json, has_newer_entries)) = row else {
-            return Ok(None);
-        };
-        let current_status = if let Some(json) = status_json {
-            let entry: Entry = serde_json::from_str(&json)?;
-            let content = entry
-                .content
-                .strip_prefix(STATUS_PREFIX)
-                .ok_or_else(|| Error::Validation("invalid published status format".into()))?;
-            Some(PublishedStatus {
-                entry_id: entry.id,
-                created_at: entry.created_at,
-                status: serde_json::from_str(content)?,
-            })
-        } else {
-            None
-        };
-        Ok(Some(CaseWithStatus {
-            case: serde_json::from_str(&case_json)?,
-            current_status,
-            has_newer_entries,
-        }))
-    }
+            params![case_id, STATUS_KIND, STATUS_PREFIX],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, bool>(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((case_json, status_json, has_newer_entries)) = row else {
+        return Ok(None);
+    };
+    let current_status = if let Some(json) = status_json {
+        let entry: Entry = serde_json::from_str(&json)?;
+        let content = entry
+            .content
+            .strip_prefix(STATUS_PREFIX)
+            .ok_or_else(|| Error::Validation("invalid published status format".into()))?;
+        Some(PublishedStatus {
+            entry_id: entry.id,
+            created_at: entry.created_at,
+            status: serde_json::from_str(content)?,
+        })
+    } else {
+        None
+    };
+    Ok(Some(CaseWithStatus {
+        case: serde_json::from_str(&case_json)?,
+        current_status,
+        has_newer_entries,
+    }))
 }
 
 impl Repository for SqliteRepository {
@@ -368,6 +346,38 @@ impl SqliteRepository {
             next_cursor,
         })
     }
+}
+
+fn insert_entry(tx: &Transaction<'_>, entry: &Entry, json: &str) -> Result<(), Error> {
+    let exists: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM cases WHERE id=?1)",
+        [&entry.case_id],
+        |r| r.get(0),
+    )?;
+    if !exists {
+        return Err(Error::NotFound {
+            entity: "case",
+            id: entry.case_id.clone(),
+        });
+    }
+    for reference in &entry.references {
+        let exists: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM entries WHERE id=?1 AND case_id=?2)",
+            params![reference.target_id, entry.case_id],
+            |r| r.get(0),
+        )?;
+        if !exists {
+            return Err(Error::InvalidReference(reference.target_id.clone()));
+        }
+    }
+    tx.execute(
+        "INSERT INTO entries (id, case_id, record) VALUES (?1, ?2, ?3)",
+        params![entry.id, entry.case_id, json],
+    )?;
+    for (position, reference) in entry.references.iter().enumerate() {
+        tx.execute("INSERT INTO entry_references (source_id, case_id, position, target_id, relation) VALUES (?1, ?2, ?3, ?4, ?5)", params![entry.id, entry.case_id, position as i64, reference.target_id, reference.relation])?;
+    }
+    Ok(())
 }
 
 fn validate_status(entry: &Entry) -> Result<(), Error> {

@@ -42,6 +42,13 @@ For development reports, use the [experience importer or project-scoped MCP tool
 
 The client validates the protocol envelope and returns typed records. `OphiError.code` preserves CLI error codes, including `request_conflict`. The adapter supplies its own codes for transport failures such as `cli_unavailable` and `response_too_large`. CLI calls time out after 30 seconds. Responses are capped at 16 MiB. Use a smaller page if a history response exceeds that limit.
 
+## Budgeted memory
+
+Use `await client.recall({ case_id, task: "timeout pool", budget_tokens: 800 })`
+to retrieve original evidence and direct corrections. With write permission,
+`await client.remember(batch)` accepts a `RememberBatch`. Retain its UUID
+`batch_id` and the same payload for retries. See the [batch example](../spec/v0.5.md).
+
 ## Search evidence
 
 Use `await client.searchEntries({ case_id, query: "held_after_drain", limit: 5 })`. Each hit includes an excerpt, references and an `entry_id` for `client.getEntry`. The optional `kind` restricts results before the limit. See [search and recovery](../spec/v0.3.md).

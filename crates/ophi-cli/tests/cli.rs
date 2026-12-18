@@ -195,3 +195,21 @@ fn local_search_and_snapshot_commands_respect_read_only() {
     assert_eq!(restored["backend"], "scan");
     assert_eq!(restored["hits"], found["hits"]);
 }
+
+#[test]
+fn memory_commands_respect_read_only_and_never_create_a_db_for_recall() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("missing.db");
+    let id = "00000000-0000-0000-0000-000000000001";
+    let write = json!({"case_id":id,"batch_id":id,"author":"a","changes":[{"kind":"test","content":"hello"}]});
+    let read = json!({"case_id":id,"task":"hello"});
+    for (args, payload) in [
+        (vec!["--read-only", "case", "remember"], write),
+        (vec!["case", "recall"], read),
+        (vec!["case", "remember"], json!({"unknown":true})),
+    ] {
+        let output = run(&db, &args, Some(payload.to_string().as_bytes()));
+        assert!(!output.status.success());
+        assert!(!db.exists());
+    }
+}

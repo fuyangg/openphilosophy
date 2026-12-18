@@ -12,6 +12,8 @@ cargo install --path crates/ophi-cli --locked
 
 For development, `cargo run --bin ophi -- --help` runs the same CLI without installing it.
 
+See [budgeted memory](../spec/v0.5.md) for `case recall` and `case remember` with JSON on stdin.
+
 ## Find a Case from an earlier session
 
 ```bash

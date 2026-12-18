@@ -107,3 +107,40 @@ export const lessonView = locator.extend({
   has_more_follow_ups: z.boolean(),
   resolved_evidence: z.array(searchHit),
 });
+
+const recallCursor = z.string().regex(/^[1-8]:[1-9][0-9]{0,18}$/);
+export const recallQuery = z.strictObject({
+  case_id: id,
+  task: z.string().min(1).max(512),
+  budget_tokens: z.number().int().min(512).max(8192).optional(),
+  limit: z.number().int().min(1).max(10).optional(),
+  after: recallCursor.optional(),
+});
+const correction = z.strictObject({
+  entry_id: id, relation: z.enum(["contradicts", "supersedes"]), excerpt: z.string(),
+});
+export const recallPage = z.strictObject({
+  status_id: id.nullable(),
+  has_newer_entries: z.boolean(),
+  next_cursor: recallCursor.nullable(),
+  hits: z.array(z.strictObject({
+    entry_id: id, kind: z.string(), excerpt: z.string(),
+    evidence_ids: z.array(id), corrections: z.array(correction), more_links: z.boolean(),
+  })),
+});
+
+const additions = z.array(z.strictObject({
+  text: z.string().min(1).max(1000),
+  entry_ids: z.array(id).max(128).optional(),
+  change_indices: z.array(z.number().int().min(0).max(15)).max(16).optional(),
+})).max(20).optional();
+export const rememberBatch = z.strictObject({
+  case_id: id, batch_id: id, author: newEntry.shape.author,
+  changes: z.array(newEntry.pick({ kind: true, content: true, references: true })).min(1).max(16),
+  status_delta: z.strictObject({
+    base_status_id: id.optional(),
+    conclusions: additions, completed: additions, open_items: additions,
+    resolve_open_items: z.array(z.number().int().min(0).max(19)).max(20).optional(),
+  }).optional(),
+});
+export const remembered = z.strictObject({ entry_ids: z.array(id), status_id: id.nullable() });
