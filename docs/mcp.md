@@ -11,7 +11,7 @@ cargo install --path crates/ophi-cli --locked
 npm --prefix packages/typescript ci
 npm --prefix packages/typescript run build
 npm pack ./packages/typescript
-npm install --global ./openphilosophy-0.4.0.tgz
+npm install --global ./openphilosophy-0.5.0-dev.1.tgz
 ```
 
 Alternatively run `node /absolute/path/to/openphilosophy/packages/typescript/dist/mcp.js` after building. Run `ophi-mcp --help` to see the startup arguments.
@@ -42,7 +42,7 @@ Set the command and arguments in your MCP client's configuration. For clients th
 
 Use `--ophi /absolute/path/to/ophi` if the MCP process cannot find the CLI on its PATH. Initialize a new database with `ophi --db /absolute/path/to/history.db case create --title "First investigation"`. In read-only mode, the database must already exist.
 
-Add `--allow-write` to enable Case creation, Entry append, and status publication in the configured database. Stored records are evidence whose claims should be checked in context. For a client that starts outside your shell, set its command to the absolute Node.js 24 executable and make the installed `ophi-mcp` path its first argument.
+Add `--allow-write` to enable Case creation, Entry append, status and lesson publication, and batch writes in the configured database. Stored records are evidence whose claims should be checked in context. For a client that starts outside your shell, set its command to the absolute Node.js 24 executable and make the installed `ophi-mcp` path its first argument.
 
 For cloud ingestion, use `--experience-case UUID` and `--experience-repository github.com/owner/repo` together. This mode exposes only `ophi_import_experience` and is mutually exclusive with `--allow-write`.
 
@@ -53,6 +53,8 @@ Use `--search-case UUID` to expose only `ophi_search_entries` for that Case. Thi
 
 | Tool | Inputs | Result |
 | --- | --- | --- |
+| [`ophi_recall`](../spec/v0.5.md#recall) | `case_id`, `task`, optional `budget_tokens`, `limit`, `after` | Ranked originals, direct corrections, latest status ID and cursor. |
+| [`ophi_remember`](../spec/v0.5.md#remember) | `case_id`, `batch_id` UUID, `author`, `changes`, optional `status_delta` | Atomic batch receipt. Requires write access. |
 | `ophi_search_entries` | `case_id`, `query`, optional `kind`, `limit` | Up to 10 literal hits, newest first, plus index state. |
 | `ophi_get_lesson` | `case_id`, `entry_id` | Lesson, follow-ups and explicitly enabled external evidence. |
 | `ophi_publish_lesson` | `case_id`, `author`, `lesson`, optional `request_id` | Original lesson Entry. Requires write access. |
@@ -68,7 +70,7 @@ The Case list defaults to 20 items and allows up to 100. Omit `query` to list al
 
 Successful tool calls return structured content with a `data` field. Operation failures carry `isError` and a structured `error` with `code` and `message`. Invalid tool names or arguments may be rejected by the MCP layer before an operation runs.
 
-For each new write, generate a fresh `request_id` such as a UUID. Retry with the same ID and payload if the response is lost. A successful retry returns the original record, including its ID and timestamp. Reusing the ID for different valid input returns `request_conflict`. Omitting it makes each successful call a new write. See the [v0.2 protocol additions](../spec/v0.2.md).
+Use a fresh `batch_id` UUID for each new `ophi_remember` batch and keep it for identical retries. For individual writes, generate a fresh `request_id` such as a UUID. Retry with the same ID and payload if the response is lost. A successful retry returns the original record, including its ID and timestamp. Reusing the ID for different valid input returns `request_conflict`. Omitting it makes each successful call a new write. See the [v0.2 protocol additions](../spec/v0.2.md).
 
 ## Resume an investigation
 

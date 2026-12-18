@@ -6,7 +6,7 @@
   <a href="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml"><img src="https://github.com/fuyangg/openphilosophy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-86efac?labelColor=17252a" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/core-Rust-f5b98b?labelColor=17252a" alt="Rust core" />
-  <img src="https://img.shields.io/badge/status-v0.4_preview-a5b4fc?labelColor=17252a" alt="v0.4 development preview" />
+  <img src="https://img.shields.io/badge/status-v0.5_preview-a5b4fc?labelColor=17252a" alt="v0.5 development preview" />
 </p>
 
 <p align="center">
@@ -37,7 +37,9 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 | **Local-first** | SQLite transactions keep each write atomic in a local database. |
 | **Model-agnostic** | Open entry kinds and a JSON CLI work with human or agent workflows. |
 
-**v0.4 development preview.** [Record a lesson and trace later counterexamples](spec/v0.4.md). [Search evidence and export a portable snapshot](spec/v0.3.md). Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
+**v0.5 development preview.** [Recall evidence within a budget and record a batch](spec/v0.5.md). See [measured costs against v0.4 and Markdown](docs/validation.md#memory-cost-comparison).
+
+[Record a lesson and trace later counterexamples](spec/v0.4.md). [Search evidence and export a portable snapshot](spec/v0.3.md). Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.
 
 ## Quick start
 

@@ -2,10 +2,15 @@ import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { z } from "zod";
 import {
+  recallQuery, recallPage, rememberBatch, remembered,
   caseList, casePage, caseRecord, caseStatus, caseWithStatus, entryRecord, historyPage,
   publishLesson, lessonView, searchQuery, searchPage, historyQuery, id, newCase, newEntry, publishedStatus, publishStatus,
 } from "./schema.js";
 
+export type RecallQuery = z.infer<typeof recallQuery>;
+export type RecallPage = z.infer<typeof recallPage>;
+export type RememberBatch = z.infer<typeof rememberBatch>;
+export type Remembered = z.infer<typeof remembered>;
 export type PublishLesson = z.infer<typeof publishLesson>;
 export type LessonView = z.infer<typeof lessonView>;
 export type SearchQuery = z.infer<typeof searchQuery>;
@@ -71,6 +76,15 @@ export class OphiClient {
     this.#db = resolve(options.db);
     this.#executable = options.executable ?? "ophi";
     this.#allowWrite = options.allowWrite ?? false;
+  }
+
+  async recall(input: RecallQuery): Promise<RecallPage> {
+    return this.#run(["case", "recall"], recallPage, parse(recallQuery, input));
+  }
+
+  async remember(input: RememberBatch): Promise<Remembered> {
+    this.#requireWrite();
+    return this.#run(["case", "remember"], remembered, parse(rememberBatch, input));
   }
 
   async publishLesson(input: PublishLesson): Promise<Entry> {

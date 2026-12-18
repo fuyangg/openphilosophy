@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { OphiClient } from "../dist/client.js";
 import { call, session } from "../test-support/mcp.mjs";
 
-const readTools = ["ophi_get_lesson", "ophi_search_entries", "ophi_list_cases", "ophi_get_case", "ophi_get_history", "ophi_get_entry"];
+const readTools = ["ophi_recall", "ophi_get_lesson", "ophi_search_entries", "ophi_list_cases", "ophi_get_case", "ophi_get_history", "ophi_get_entry"];
 
 async function withDatabase(run) {
   const dir = await mkdtemp(join(tmpdir(), "ophi-mcp-"));
@@ -37,7 +37,7 @@ test("a new MCP session resumes Casson by title and concurrent retries append on
     await session(db, true, async (client) => {
       const { tools } = await client.listTools();
       assert.deepEqual(tools.map((tool) => tool.name).sort(),
-        [...readTools, "ophi_publish_lesson", "ophi_create_case", "ophi_append_entry", "ophi_publish_status"].sort());
+        [...readTools, "ophi_remember", "ophi_publish_lesson", "ophi_create_case", "ophi_append_entry", "ophi_publish_status"].sort());
       const creation = { title: "Casson invariant of +1 trefoil surgery", request_id: randomUUID() };
       const investigation = await call(client, "ophi_create_case", creation);
       assert.deepEqual(await call(client, "ophi_create_case", creation), investigation);
@@ -295,5 +295,54 @@ test("lessons preserve evidence, show challenges and recheck source grants on ev
       } });
       assert.equal(denied.isError, true);
     });
+  });
+});
+
+test("remember and recall across sessions preserve corrections, budgets and write permissions", async () => {
+  await withDatabase(async (db) => {
+    const client = new OphiClient({db, executable: process.env.OPHI_CLI, allowWrite: true});
+    const { id: case_id } = await client.createCase({ title: "Retry" });
+    const batch = {
+      case_id, author: "audit", batch_id: randomUUID(),
+      changes: [
+        {kind: "observation", content: "Retry once on disconnect"},
+        {kind: "check", content: "Retry may duplicate the operation"},
+      ],
+      status_delta: {conclusions: [{text: "Check receipts", change_indices: [0, 1]}]},
+    };
+    const saved = await session(db, true, async (remote) => {
+      assert.equal(remote.getServerVersion().version, "0.5.0-dev.1");
+      return call(remote, "ophi_remember", batch);
+    });
+    assert.equal(saved.entry_ids.length, 2);
+    assert.deepEqual(await client.remember(batch), saved);
+    await assert.rejects(client.remember({...batch, author:"changed"}), {code:"request_conflict"});
+    const correction = await client.appendEntry({
+      case_id, author: "audit", kind: "correction", content: "Use an idempotency key",
+      references: [{target_id: saved.entry_ids[0], relation:"supersedes"}],
+    });
+    const query = { case_id, task: "retry disconnect", limit: 1, budget_tokens: 512 };
+    await session(db, false, async (remote) => {
+      const first = await call(remote, "ophi_recall", query);
+      assert.ok(Buffer.byteLength(JSON.stringify(first)) <= query.budget_tokens);
+      assert.equal(first.status_id, saved.status_id);
+      assert.equal(first.has_newer_entries, true);
+      assert.equal(first.hits[0].entry_id, saved.entry_ids[0]);
+      assert.equal(first.hits[0].corrections[0].entry_id, correction.id);
+      assert.ok(first.next_cursor);
+      const second = await call(remote, "ophi_recall", {...query, after:first.next_cursor});
+      assert.equal(second.hits[0].entry_id, saved.entry_ids[1]);
+      assert.equal(second.next_cursor, null);
+      const denied = await remote.callTool({ name:"ophi_remember", arguments:batch });
+      assert.equal(denied.isError, true);
+      for (const change of [{budget_tokens:511},{after:"newest:1"},{task:" "},{unknown:true}]) {
+        const bad = await remote.callTool({ name:"ophi_recall", arguments:{...query, ...change} });
+        assert.equal(bad.isError, true);
+      }
+    });
+    const read = new OphiClient({db, executable: process.env.OPHI_CLI});
+    await assert.rejects(read.remember(batch), {code:"read_only"});
+    assert.equal((await read.recall({...query, task:"absent"})).hits.length, 0);
+    assert.equal((await client.getHistory({case_id})).entries.length, 4);
   });
 });

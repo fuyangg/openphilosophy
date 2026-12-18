@@ -17,6 +17,9 @@ jobs:
       - run: cargo build --bin ophi --locked
       - run: PATH="$PWD/target/debug:$PATH" python3 examples/debugging/demo.py
       - run: PATH="$PWD/target/debug:$PATH" python3 examples/mathematics/casson_invariant.py
+      - name: Check TLA+ batch invariants and replay against SQLite
+        run: PATH="$JAVA_HOME_21_X64/bin:$PATH" python3 scripts/check_batches.py target/debug/ophi
+        timeout-minutes: 5
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.24.0'
