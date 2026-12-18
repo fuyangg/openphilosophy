@@ -1,3 +1,5 @@
+mod tla;
+
 use super::*;
 use crate::{MAX_RECORD_BYTES, Reference};
 use std::sync::{Arc, Barrier};
