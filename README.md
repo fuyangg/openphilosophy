@@ -152,12 +152,13 @@ Read the [CLI guide](docs/cli.md), [history and protocol specification](spec/v0.
 
 ## Development
 
-Use Rust stable, a C compiler, and Node.js 24. GitHub Actions uses Node.js 24.24.0 for the TypeScript checks. The TypeScript package supports Node.js 22 and newer.
+Use Rust stable, a C compiler, and Node.js 24. GitHub Actions uses Node.js 24.24.0 for the TypeScript checks. The TypeScript package supports Node.js 22 and newer. The [TLA+ protocol check](spec/tla/README.md) also uses Python 3 and Java 21.
 
 ```bash
 cargo fmt --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+python3 scripts/check_tla.py
 cargo build --bin ophi --locked
 npm --prefix packages/typescript ci
 PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test
