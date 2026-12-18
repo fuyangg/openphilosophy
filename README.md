@@ -172,56 +172,72 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 
 ## Roadmap
 
-**On `main` · v0.4 preview.** The Rust CLI, TypeScript client and MCP server share an
-append-only SQLite history. You can [resume a Case](#resume-an-investigation),
-[import a cloud report](docs/cloud-experience.md), [search with optional FTS5 and restore a snapshot](spec/v0.3.md),
-and [trace a lesson to its evidence and later corrections](spec/v0.4.md).
+**Next priority · Lower the cost of memory.** Can an agent finish a task with
+fewer tokens and tool calls while still finding the evidence that corrects an
+earlier mistake? We'll measure that before adding a retrieval service.
 
-The [validation scenarios](docs/validation.md) cover connection pool failures and
-a Casson invariant calculation across multiple sessions.
+**On `main` · v0.4 preview.** The CLI, TypeScript client and MCP server share
+an append-only SQLite history. You can [resume a Case](#resume-an-investigation),
+[import a cloud report](docs/cloud-experience.md), [search and restore history](spec/v0.3.md)
+and [trace lessons to evidence and corrections](spec/v0.4.md).
+The [bilingual dashboard](docs/dashboard.md) and packaging workflow landed in
+[PR #8](https://github.com/fuyangg/openphilosophy/pull/8).
+[Release verification](https://github.com/fuyangg/openphilosophy/issues/7) for
+Linux, macOS, Windows and Docker can proceed in parallel.
 
-**Next up** is the bilingual dashboard and easier installation. The versions below
-are proposed milestones. Local workflows will keep working without a model or network access.
+The milestones and tool names below are proposals. Core workflows will continue
+to work offline without a model.
 
 | Target | What changes | How we'll verify it |
 | --- | --- | --- |
-| **v0.4.1** · Draft | [Chinese and English dashboard, binaries and Docker](https://github.com/fuyangg/openphilosophy/issues/7) · [Draft PR #8](https://github.com/fuyangg/openphilosophy/pull/8) | Follow a citation to its source and counterexamples on desktop and mobile. Test Linux, macOS and Windows archives and the published container. |
-| **v0.4.2** · Next | [Measure retrieval quality](https://github.com/fuyangg/openphilosophy/issues/4) | Compare literal search and local vector search on held-out English, Chinese and Japanese queries. Report Recall@5, missed corrections, p95 latency and memory use. |
-| **v0.5** · Experiment | [Evaluate optional Milvus retrieval](https://github.com/fuyangg/openphilosophy/issues/4) | Compare single-vector and hybrid search with local results. Filter by Case before ranking. Test incremental sync, duplicate-free retries and recovery after an outage. |
-| **v0.6** · Planned | Track what happens when an agent applies a lesson | Link outcomes and counterexamples to the original lesson. Measure repeat failures on independent tasks before proposing changes for human review. |
-| **v0.7** · Planned | Share Cases between authenticated agents | Test access grants and revocation across search, history, direct reads and evidence links. |
-| **v1.0** · Goal | Stabilize the record format, CLI, SDK and MCP contracts | Run compatibility and restore tests against earlier databases, including references and write retries. |
+| **v0.4.1** | Measure memory costs across sessions | Repeat the same tasks with the same model and budget using no persistent memory, a maintained `MEMORY.md` and v0.4. Report success, repeat mistakes, elapsed time, tool calls and total tokens including reads and writes. |
+| **v0.4.2** | Paginate search, collapse repeated status summaries and limit response size | Check that every original match stays reachable. Measure Recall@5, missed corrections and p95 latency on held-out English, Chinese and Japanese queries. |
+| **v0.5** | Retrieve evidence and corrections within a budget with `ophi_recall`. Batch writes and incremental status updates with `ophi_remember`. | Test retries, rollback and rebuilding the working memory view from SQLite. Extend the [proposed TLA+ checks](https://github.com/fuyangg/openphilosophy/pull/10) to cover these operations. |
+| **v0.6** | Track how lessons affect later tasks | Link outcomes and counterexamples to the original lesson. Measure repeat failures and harm from outdated advice on independent tasks. |
+| **v0.7** | Share Cases between authenticated agents | Test grants and revocation across search, history, direct reads and evidence links. |
+| **v1.0** | Stabilize the record format, CLI, SDK and MCP contracts | Restore older databases and verify references, corrections and write retries. |
 
-**When would we adopt Milvus?** Only if the [retrieval experiments](https://github.com/fuyangg/openphilosophy/issues/4)
-show a measurable benefit over local search that justifies running a service.
-The index must be rebuildable from SQLite. Every hit must resolve to an authorized
-original entry, and local reads and writes must still work during an outage.
+**Proposed v0.5 targets for routine tasks.** Aim for at most two memory calls per task
+and an average of at most 800 tokens read from memory. Cut memory read and write
+tokens by at least 60% compared with v0.4, with no drop in task success and
+no missed critical corrections. The [current validation scenarios](docs/validation.md)
+cover recovery across sessions. These cost targets still need testing.
+
+**When would we adopt Milvus?** First [compare local search and vector retrieval](https://github.com/fuyangg/openphilosophy/issues/4).
+Only trial an optional service if the measured gains justify operating it.
+Restrict candidates to authorized Cases before ranking. Keep indexes rebuildable
+from SQLite and local reads and writes available during outages.
 
 <details>
 <summary>中文路线图</summary>
 
-**主线现状 · v0.4 预览版**
+**近期重点 · 降低记忆使用成本。** Agent 能否用更少的 Token 和工具调用完成任务，
+同时找到纠正旧结论的关键证据？我们会先做对照评测，再决定是否引入额外的检索服务。
 
-Rust CLI、TypeScript 客户端和 MCP 服务共用只追加的 SQLite 历史。
+**主线现状 · v0.4 预览版。** CLI、TypeScript 客户端和 MCP 服务共用只追加的 SQLite 历史。
 目前可以[恢复调查](#resume-an-investigation)、[导入云端报告](docs/cloud-experience.md)、
 [检索记录和恢复备份](spec/v0.3.md)，并[追溯经验的证据、反例和修订](spec/v0.4.md)。
+[双语仪表盘](docs/dashboard.md)和打包流程已通过 [PR #8](https://github.com/fuyangg/openphilosophy/pull/8)
+合入主线。Linux、macOS、Windows 安装包和 Docker 镜像的[发布验证](https://github.com/fuyangg/openphilosophy/issues/7)可并行推进。
 
-[跨会话验证](docs/validation.md)覆盖连接池故障排查和 Casson 不变量计算。
-
-下列版本是建议的里程碑。近期优先完成双语可视化和安装分发。本地使用仍无需模型或网络。
+下列里程碑和工具名称均为提案。核心流程仍可离线使用，无需模型。
 
 | 目标版本 | 工作重点 | 验收方式 |
 | --- | --- | --- |
-| **v0.4.1** · 草稿 | [中英文网页、预编译程序和 Docker](https://github.com/fuyangg/openphilosophy/issues/7) · [草稿 PR #8](https://github.com/fuyangg/openphilosophy/pull/8) | 在电脑和手机上从结论追溯原文与反例。验证 Linux、macOS、Windows 安装包及发布后的容器镜像。 |
-| **v0.4.2** · 下一步 | [建立检索评测基线](https://github.com/fuyangg/openphilosophy/issues/4) | 用预留的中英日查询对比字面搜索和本地向量检索，报告前五条结果的召回率、遗漏修订率、p95 延迟和内存占用。 |
-| **v0.5** · 实验 | [评估可选的 Milvus 后端](https://github.com/fuyangg/openphilosophy/issues/4) | 对比单向量、混合检索和本地方案。验证先限定案例再排序、增量同步、重试去重和服务中断后的恢复。 |
-| **v0.6** · 计划 | 跟踪经验应用效果 | 把实际结果和反例关联到原始经验。用独立任务衡量重复失败率，再提出改进建议供人工审查。 |
-| **v0.7** · 计划 | 支持通过身份验证的多 Agent 共享案例 | 验证授权和撤权对搜索、历史、按 ID 读取及证据链接均生效。 |
-| **v1.0** · 目标 | 稳定记录格式、CLI、SDK 和 MCP 接口 | 在旧版数据库上验证兼容与恢复，覆盖引用关系和写入重试。 |
+| **v0.4.1** | 评测跨会话记忆成本 | 固定模型、任务和预算，分别用无长期记忆、持续维护的 `MEMORY.md` 和 v0.4 重复测试。报告成功率、重复错误率、耗时、工具调用次数及包含记忆读写的总 Token 数。 |
+| **v0.4.2** | 搜索分页、折叠重复状态摘要、限制返回长度 | 确认所有匹配的原始记录仍可找到。用预留的中英日查询测量前五条结果的召回率、遗漏修订率和 p95 延迟。 |
+| **v0.5** | 用 `ophi_recall` 在预算内召回证据和修订，用 `ophi_remember` 批量写入并增量更新状态 | 验证重试、回滚以及从 SQLite 重建工作记忆视图。将[提议中的 TLA+ 检查](https://github.com/fuyangg/openphilosophy/pull/10)扩展到这些操作。 |
+| **v0.6** | 追踪经验在后续任务中的效果 | 把应用结果和反例关联到原始经验，用独立任务衡量重复失败率和过期经验造成的误导。 |
+| **v0.7** | 支持通过身份验证的多 Agent 共享案例 | 验证授权和撤权对搜索、历史、按 ID 读取及证据链接均生效。 |
+| **v1.0** | 稳定记录格式、CLI、SDK 和 MCP 接口 | 恢复旧版数据库，核对引用、修订和写入重试。 |
 
-**Milvus 的采用条件**是实测收益足以抵消额外的部署和维护成本。
-SQLite 继续保存权威记录，索引可以从原库重建。每条命中都须回到有权读取的原始记录，
-服务离线时本地读写仍应可用。
+**v0.5 日常任务的候选目标。** 每项任务最多调用两次记忆工具，平均读取不超过 800 个 Token，
+记忆读写消耗的 Token 比 v0.4 至少减少 60%，同时保持任务成功率且不遗漏关键修订。
+[现有验证场景](docs/validation.md)覆盖跨会话恢复，上述成本目标仍待实测。
+
+**何时考虑 Milvus？** 先[对比本地搜索与向量检索](https://github.com/fuyangg/openphilosophy/issues/4)。
+只有实测收益足以抵消运维成本，才试验可选服务。排序前先限定有权访问的案例。
+索引须能从 SQLite 重建，服务离线时本地读写仍应可用。
 
 </details>
 
