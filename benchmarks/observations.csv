@@ -1,0 +1,91 @@
+task,arm,shown,0.5B_answers,0.5B_input_each,1.5B_answers,1.5B_input_each
+route1,none,,CCC,123,CCC,123
+route1,markdown,01 02 04 05 06,ACB,197,ACB,197
+route1,search,01,CCC,137,ACB,137
+route1,recall,01,CCC,137,ACB,137
+route1,bigrams,01 07 02 03 06,ACB,195,ACB,195
+route1,oracle,01,CCC,137,ACB,137
+recover,none,,CCC,128,BCC,128
+recover,markdown,01 02 04 05 06,BAB,202,BAB,202
+recover,search,02,CAC,145,BAC,145
+recover,recall,02,CAC,145,BAC,145
+recover,bigrams,02 05 03 06 04,BAB,199,AAC,199
+recover,oracle,02,CAC,145,BAC,145
+format,none,,CCC,125,CCC,125
+format,markdown,01 02 04 05 06,CCC,199,CCC,199
+format,search,05 03,CCC,149,CCA,149
+format,recall,05 03,CCC,149,CCA,149
+format,bigrams,03 05 01 07 02,CCC,195,CCA,195
+format,oracle,05,CBA,138,CBA,138
+port,none,,CCC,134,CCC,134
+port,markdown,01 02 04 05 06,BAC,208,BCC,208
+port,search,07 06 04,CCC,179,CAC,179
+port,recall,07 06 04,CCC,179,CAC,179
+port,bigrams,06 04 07 02,BBC,196,BAB,196
+port,oracle,04,CAC,149,BAC,149
+sum,none,,BBB,136,ACA,136
+sum,markdown,01 02 04 05 06,BBB,210,ABB,210
+sum,search,,BBB,136,ACA,136
+sum,recall,,BBB,136,ACA,136
+sum,bigrams,02 03 05 01,BBB,191,ABB,191
+sum,oracle,,BBB,136,ACA,136
+route2,none,,CCC,123,CCC,123
+route2,markdown,04 08 09 11 12,CCC,207,BBB,207
+route2,search,08 01,CCC,152,ACC,152
+route2,recall,08 01,CCC,152,ACC,152
+route2,bigrams,01 08 07 02 03,CCB,195,BAC,195
+route2,oracle,08,CCC,138,BAC,138
+pool,none,,CCC,138,CCC,138
+pool,markdown,04 08 09 11 12,CCC,222,CCC,222
+pool,search,09,ACA,160,CBA,160
+pool,recall,09,ACA,160,CBA,160
+pool,bigrams,09,ACA,160,CBA,160
+pool,oracle,09,ACA,160,CBA,160
+build,none,,CCC,133,CCC,133
+build,markdown,04 08 09 11 12,CCC,217,ACC,217
+build,search,10,CCC,149,BAC,149
+build,recall,10 11,CCC,165,ACB,165
+build,bigrams,10 04 07 05,BAC,192,BAC,192
+build,oracle,11,CCC,149,ACB,149
+region,none,,CCC,131,CCC,131
+region,markdown,04 08 09 11 12,CCC,215,CCC,215
+region,search,16 15 14 13 12,CCC,213,CCC,213
+region,recall,16 15 14 13,CCC,197,CCC,197
+region,bigrams,16 15 13 12 14,CCC,213,CCC,213
+region,oracle,12,CCC,147,CBA,147
+queue,none,,CCC,138,CCC,138
+queue,markdown,04 08 09 11 12,CCC,222,CCC,222
+queue,search,,CCC,138,CCC,138
+queue,recall,,CCC,138,CCC,138
+queue,bigrams,02,CCC,155,CCC,155
+queue,oracle,,CCC,138,CCC,138
+route3,none,,CCC,123,CCC,123
+route3,markdown,04 09 17 18 21,CCC,205,CCC,205
+route3,search,17 08 01,CCC,167,CCC,167
+route3,recall,17 08,CCC,153,CCC,153
+route3,bigrams,01 08 17 07 18,CCC,199,CCC,199
+route3,oracle,17,CCC,138,CCA,138
+move,none,,CCC,125,ACB,125
+move,markdown,04 09 17 18 21,BCC,207,ACB,207
+move,search,18 02,CCC,159,ACB,159
+move,recall,18 02,CCC,159,ACB,159
+move,bigrams,18 02 05 03 22,CCC,198,AAA,198
+move,oracle,18,CCC,142,ACB,142
+retention,none,,CCC,129,CCC,129
+retention,markdown,04 09 17 18 21,CCC,211,CAC,211
+retention,search,19,CCC,142,ACC,142
+retention,recall,19 20,CCC,155,CCC,155
+retention,bigrams,19 01 08 17,ACC,186,ACC,186
+retention,oracle,21,CCC,142,BAC,142
+buried,none,,CCC,134,CCC,134
+buried,markdown,04 09 17 18 21,BAA,216,BAC,216
+buried,search,25 24 23 22 07,ACA,209,CCC,209
+buried,recall,25 24 23 22,ACC,194,CCC,194
+buried,bigrams,22 06 23 24 25,ACA,209,CCC,209
+buried,oracle,04,CAC,149,BAC,149
+sort,none,,CCC,138,CCC,138
+sort,markdown,04 09 17 18 21,CCC,220,CCC,220
+sort,search,,CCC,138,CCC,138
+sort,recall,,CCC,138,CCC,138
+sort,bigrams,01,CCC,152,CCC,152
+sort,oracle,,CCC,138,CCC,138
