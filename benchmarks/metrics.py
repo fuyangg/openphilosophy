@@ -48,6 +48,11 @@ def outcomes(rows, tasks, baselines):
 
 
 def summarize(rows, tasks):
+    # Earlier v0.5.1 JSON traces used a different name for the same control.
+    rows = [
+        dict(row, arm="reference_evidence") if row["arm"] == "oracle" else row
+        for row in rows
+    ]
     baselines = {
         arm: {
             (r["task"], a["order"]): a["correct"]
@@ -93,21 +98,22 @@ def report(summary):
     def pair(values):
         return "/".join(map(str, values))
 
-    print("arm       evidence@5  fixes   precision  context(B)  read p95(ms)  missed")
+    width = max(map(len, summary))
+    print(f"{'arm':{width}} evidence@5  fixes   precision  context(B)  read p95(ms)  missed")
     for arm, s in summary.items():
         print(
-            f"{arm:9} {pair(s['evidence']):11} {pair(s['corrections']):7} "
+            f"{arm:{width}} {pair(s['evidence']):11} {pair(s['corrections']):7} "
             f"{s['precision']!s:10} {s['mean_context_bytes']:10} {s['read_p95_ms']:13}  "
             f"{', '.join(s['missed'])}"
         )
     if "correct" not in summary["none"]:
         print("Retrieval only. No answers or model costs measured.")
         return
-    print("arm       correct  repeat  stale   wins/losses vs markdown  tokens/correct")
+    print(f"{'arm':{width}} correct  repeat  stale   wins/losses vs markdown  tokens/correct")
     for arm, s in summary.items():
         md = s["paired"]["markdown"]
         delta = pair([md["wins"], md["losses"]])
         print(
-            f"{arm:9} {s['correct']:2}/{s['attempts']:<5} {pair(s['repeat']):7} "
+            f"{arm:{width}} {s['correct']:2}/{s['attempts']:<5} {pair(s['repeat']):7} "
             f"{pair(s['stale']):7} {delta:24} {s['tokens_per_correct']}"
         )

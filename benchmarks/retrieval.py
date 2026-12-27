@@ -8,7 +8,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-ARMS = ("none", "markdown", "search", "recall", "bigrams", "oracle")
+ARMS = ("none", "markdown", "search", "recall", "bigrams", "reference_evidence")
 LIMIT = 5
 BUDGET = 800
 
@@ -95,7 +95,7 @@ def read(arm, task, records, keys, note, legacy, current, db, case):
     else:
         if arm == "bigrams":
             ids = rank(query, records)
-        elif arm == "oracle":
+        elif arm == "reference_evidence":
             ids = task["required"]
         else:
             ids = []

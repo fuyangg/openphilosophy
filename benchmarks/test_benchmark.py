@@ -40,7 +40,7 @@ class RetrievalTest(unittest.TestCase):
         stats = summarize(self.rows, self.tasks)
         self.assertNotIn("correct", stats["recall"])
         self.assertEqual(stats["none"]["evidence"], [0, 12])
-        self.assertEqual(stats["oracle"]["evidence"], [12, 12])
+        self.assertEqual(stats["reference_evidence"]["evidence"], [12, 12])
         self.assertEqual(stats["markdown"]["corrections"], [5, 5])
         self.assertGreaterEqual(stats["recall"]["evidence"][0], 9)
         self.assertGreaterEqual(stats["recall"]["corrections"][0], 4)
@@ -49,6 +49,15 @@ class RetrievalTest(unittest.TestCase):
         for row in self.rows:
             if row["arm"] == "recall" and self.tasks[row["task"]]["group"] == "unrelated":
                 self.assertFalse(row["shown"])
+
+    def test_reference_evidence_and_legacy_traces(self):
+        legacy = []
+        for row in self.rows:
+            if row["arm"] == "reference_evidence":
+                self.assertEqual(row["shown"], self.tasks[row["task"]]["required"])
+                row = dict(row, arm="oracle")
+            legacy.append(row)
+        self.assertEqual(summarize(legacy, self.tasks), summarize(self.rows, self.tasks))
 
     def test_excerpts(self):
         items = [("1", ""), ("2", "partial"), ("3", "full"), ("3", "full"), ("4", "桜" * 400)]

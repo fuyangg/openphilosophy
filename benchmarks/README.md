@@ -74,7 +74,11 @@ the same question and answer permutations.
 | search | One literal `case search` with a limit of five |
 | recall | One `case recall` with a limit of five and an 800-byte data budget, including direct correction excerpts |
 | bigrams | Local lexical vector ranking by cosine on character bigrams, unigrams for a single character. No semantic embeddings. |
-| oracle | Only the hand-labelled required evidence. A control for model errors even with perfect retrieval. |
+| reference_evidence | Reference Evidence supplies only the original records selected by the task's human annotators. The model still chooses an answer. |
+
+This control skips retrieval so we can measure errors even when the model sees
+all required evidence. When comparing older runs, map the former arm name
+`oracle` to `reference_evidence`. The scorer accepts either label.
 
 All arms show up to five distinct nonempty excerpts and 800 UTF-8 bytes,
 including short chronological IDs. The first occurrence wins. The projection
