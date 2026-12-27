@@ -163,6 +163,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 python3 scripts/check_tla.py
 cargo build --bin ophi --locked
+python3 scripts/check_batches.py target/debug/ophi
+python3 -m unittest benchmarks.test_benchmark
 npm --prefix packages/typescript ci
 PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test
 PATH="$PWD/target/debug:$PATH" python3 examples/mathematics/casson_invariant.py
@@ -176,11 +178,11 @@ The project's crates forbid unsafe Rust; dependencies may use it internally. Dat
 
 ## Roadmap
 
-**Next priority · Lower the cost of memory.** Can an agent finish a task with
-fewer tokens and tool calls while still finding the evidence that corrects an
-earlier mistake? We'll measure that before adding a retrieval service.
+**Next priority · Accurate handoffs between agents.** Record the diagnosis,
+failed attempts and verification once. Measure how often a fresh agent
+locates the fault and passes regression tests without repeating failed work.
 
-**On `main` · v0.4 preview.** The CLI, TypeScript client and MCP server share
+**On `main` · v0.5 preview.** The CLI, TypeScript client and MCP server share
 an append-only SQLite history. You can [resume a Case](#resume-an-investigation),
 [import a cloud report](docs/cloud-experience.md), [search and restore history](spec/v0.3.md)
 and [trace lessons to evidence and corrections](spec/v0.4.md).
@@ -189,23 +191,22 @@ The [bilingual dashboard](docs/dashboard.md) and packaging workflow landed in
 [Release verification](https://github.com/fuyangg/openphilosophy/issues/7) for
 Linux, macOS, Windows and Docker can proceed in parallel.
 
-The milestones and tool names below are proposals. Core workflows will continue
-to work offline without a model.
+The core runs offline without a model. Future milestones are proposals.
 
 | Target | What changes | How we'll verify it |
 | --- | --- | --- |
-| **v0.4.1** | Measure memory costs across sessions | Repeat the same tasks with the same model and budget using no persistent memory, a maintained `MEMORY.md` and v0.4. Report success, repeat mistakes, elapsed time, tool calls and total tokens including reads and writes. |
-| **v0.4.2** | Paginate search, collapse repeated status summaries and limit response size | Check that every original match stays reachable. Measure Recall@5, missed corrections and p95 latency on held-out English, Chinese and Japanese queries. |
-| **v0.5** | Retrieve evidence and corrections within a budget with `ophi_recall`. Batch writes and incremental status updates with `ophi_remember`. | Test retries, rollback and rebuilding the working memory view from SQLite. Extend the [proposed TLA+ checks](https://github.com/fuyangg/openphilosophy/pull/10) to cover these operations. |
+| **v0.5** · Preview | [Record a batch and reuse complete findings](spec/v0.5.md) with `ophi_remember` and `ophi_recall`. | Check retries, rollback and evidence links with [history](spec/tla/README.md) and [batch](spec/v0.5.md#verification) trace replays. |
+| **v0.5.1** · Evaluation | [Measure evidence delivery and follow-up reads](benchmarks/README.md). | Compare the same tasks with no memory, a maintained note and local retrieval. Track missed corrections, error rates and total tokens including writes and retries. |
 | **v0.6** | Track how lessons affect later tasks | Link outcomes and counterexamples to the original lesson. Measure repeat failures and harm from outdated advice on independent tasks. |
 | **v0.7** | Share Cases between authenticated agents | Test grants and revocation across search, history, direct reads and evidence links. |
 | **v1.0** | Stabilize the record format, CLI, SDK and MCP contracts | Restore older databases and verify references, corrections and write retries. |
 
-**Proposed v0.5 targets for routine tasks.** Aim for at most two memory calls per task
-and an average of at most 800 tokens read from memory. Cut memory read and write
-tokens by at least 60% compared with v0.4, with no drop in task success and
-no missed critical corrections. The [current validation scenarios](docs/validation.md)
-cover recovery across sessions. These cost targets still need testing.
+**What counts as progress?** [Current measurements](docs/validation.md) cover
+session recovery and tool costs. The next step is to test fresh sandboxes on
+large projects. Check retrieval on held-out English, Chinese and Japanese queries. Measure
+fault localization and successful repairs first, then
+total tokens per solved task across all agents. Full-text recall has no
+default token budget.
 
 **When would we adopt Milvus?** First [compare local search and vector retrieval](https://github.com/fuyangg/openphilosophy/issues/4).
 Only trial an optional service if the measured gains justify operating it.
@@ -215,29 +216,29 @@ from SQLite and local reads and writes available during outages.
 <details>
 <summary>中文路线图</summary>
 
-**近期重点 · 降低记忆使用成本。** Agent 能否用更少的 Token 和工具调用完成任务，
-同时找到纠正旧结论的关键证据？我们会先做对照评测，再决定是否引入额外的检索服务。
+**近期重点 · 提高跨 Agent 交接的准确率。** 在排查时一次记录诊断、失败尝试和验证结果，
+再检验全新沙箱里的 Agent 能否准确定位故障、通过回归测试并避免重复试错。
 
-**主线现状 · v0.4 预览版。** CLI、TypeScript 客户端和 MCP 服务共用只追加的 SQLite 历史。
+**主线现状 · v0.5 预览版。** CLI、TypeScript 客户端和 MCP 服务共用只追加的 SQLite 历史。
 目前可以[恢复调查](#resume-an-investigation)、[导入云端报告](docs/cloud-experience.md)、
 [检索记录和恢复备份](spec/v0.3.md)，并[追溯经验的证据、反例和修订](spec/v0.4.md)。
 [双语仪表盘](docs/dashboard.md)和打包流程已通过 [PR #8](https://github.com/fuyangg/openphilosophy/pull/8)
 合入主线。Linux、macOS、Windows 安装包和 Docker 镜像的[发布验证](https://github.com/fuyangg/openphilosophy/issues/7)可并行推进。
 
-下列里程碑和工具名称均为提案。核心流程仍可离线使用，无需模型。
+核心流程仍可离线使用，无需模型。后续里程碑为提案。
 
 | 目标版本 | 工作重点 | 验收方式 |
 | --- | --- | --- |
-| **v0.4.1** | 评测跨会话记忆成本 | 固定模型、任务和预算，分别用无长期记忆、持续维护的 `MEMORY.md` 和 v0.4 重复测试。报告成功率、重复错误率、耗时、工具调用次数及包含记忆读写的总 Token 数。 |
-| **v0.4.2** | 搜索分页、折叠重复状态摘要、限制返回长度 | 确认所有匹配的原始记录仍可找到。用预留的中英日查询测量前五条结果的召回率、遗漏修订率和 p95 延迟。 |
-| **v0.5** | 用 `ophi_recall` 在预算内召回证据和修订，用 `ophi_remember` 批量写入并增量更新状态 | 验证重试、回滚以及从 SQLite 重建工作记忆视图。将[提议中的 TLA+ 检查](https://github.com/fuyangg/openphilosophy/pull/10)扩展到这些操作。 |
+| **v0.5** · 预览版 | 用 `ophi_remember` 和 `ophi_recall` [批量写入并复用完整记录](spec/v0.5.md) | 通过[历史记录](spec/tla/README.md)与[批量写入](spec/v0.5.md#verification)轨迹回放，验证重试、回滚和证据引用。 |
+| **v0.5.1** · 评测 | [评测证据覆盖和补读次数](benchmarks/README.md) | 在相同任务上对比无记忆、持续维护的笔记和本地检索。记录遗漏的修订、错误率及包含写入和重试的总 Token。 |
 | **v0.6** | 追踪经验在后续任务中的效果 | 把应用结果和反例关联到原始经验，用独立任务衡量重复失败率和过期经验造成的误导。 |
 | **v0.7** | 支持通过身份验证的多 Agent 共享案例 | 验证授权和撤权对搜索、历史、按 ID 读取及证据链接均生效。 |
 | **v1.0** | 稳定记录格式、CLI、SDK 和 MCP 接口 | 恢复旧版数据库，核对引用、修订和写入重试。 |
 
-**v0.5 日常任务的候选目标。** 每项任务最多调用两次记忆工具，平均读取不超过 800 个 Token，
-记忆读写消耗的 Token 比 v0.4 至少减少 60%，同时保持任务成功率且不遗漏关键修订。
-[现有验证场景](docs/validation.md)覆盖跨会话恢复，上述成本目标仍待实测。
+**如何判断改进效果？** [现有测量](docs/validation.md)覆盖跨会话恢复和工具成本。
+接下来用预留的中英日查询检查检索效果，并在大型项目的全新沙箱中评估定位准确率和修复成功率，
+再统计每解决一个任务时
+所有 Agent 合计消耗的 Token。默认全文读取不设 Token 预算。
 
 **何时考虑 Milvus？** 先[对比本地搜索与向量检索](https://github.com/fuyangg/openphilosophy/issues/4)。
 只有实测收益足以抵消运维成本，才试验可选服务。排序前先限定有权访问的案例。
