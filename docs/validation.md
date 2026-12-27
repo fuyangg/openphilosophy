@@ -43,3 +43,36 @@ PATH="$PWD/target/debug:$PATH" node --test packages/typescript/test/investigatio
 The test reports record, reference, and correction counts for each investigation. It removes its temporary database when it finishes. [Integration test](../packages/typescript/test/investigations.test.mjs)
 
 Run `PATH="$PWD/target/debug:$PATH" npm --prefix packages/typescript test` for the full local suite, including [installed MCP status recovery](mcp.md#install-from-source) and [experience report import](cloud-experience.md). The cloud import tests cover project routing, retries, and tool visibility over local stdio. The hosted Tunnel workflow has its own acceptance steps.
+
+## Memory cost comparison
+
+Build the CLI with `cargo build --bin ophi --locked`. Run the optional benchmark
+with `uv run --no-project --with tiktoken==0.14.0 python scripts/measure_memory.py target/debug/ophi`.
+Pass `--baseline /path/to/v0.4/ophi` to run the legacy commands on an older
+binary. By default both paths use the local build. Only this benchmark needs
+the tokenizer and its initial encoding download.
+
+The script starts with a known Case ID and the same two findings, one superseding
+the other. It checks that the correction is returned, records two observations
+and adds one completed item while retaining earlier work. The legacy path
+uses a kind-filtered search, reads status, appends twice and publishes a full
+status. The preview calls recall and remember. Two Markdown controls read
+and append a maintained note, one with UUID links and one with short labels.
+
+Example local run against v0.4 (`a4e386f`). Each cell is the mean total number
+of `o200k_base` tokens across three literal queries (`timeout`, `超时`,
+`タイムアウト`). UUIDs and timestamps vary across runs.
+
+| Prior status updates | v0.4 (5 calls) | v0.5 (2 calls) | Markdown with UUIDs | Short Markdown |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 962 | 417 | 203 | 48 |
+| 8 | 1,945 | 441 | 478 | 122 |
+| 16 | 2,847 | 443 | 740 | 197 |
+
+The small case missed the proposed 60% reduction against v0.4. Short notes
+cost fewer tokens at all three sizes. The comparison counts compact JSON
+arguments and one result per call, or note text read and appended. It excludes
+setup, independent audit, transport, tool definitions and model reasoning.
+Markdown does not provide the same transactional receipts. This scripted
+comparison cannot establish agent success rates, semantic recall, performance
+on large databases or a benefit over working without persistent memory.

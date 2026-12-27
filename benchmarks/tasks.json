@@ -1,0 +1,63 @@
+[
+  {
+    "records": [
+      ["01", "Orchid deploys use the copper channel."],
+      ["02", "Quartz crash recovery: replay failed twice. Restore a checkpoint."],
+      ["03", "Juniper exports use CSV."],
+      ["04", "Atlas production uses port 7402."],
+      ["05", "Juniper exports now require JSON Lines.", "03"],
+      ["06", "Atlas staging uses port 8000."],
+      ["07", "Atlas monitoring uses port 9000."]
+    ],
+    "note": ["01", "02", "04", "05", "06"],
+    "tasks": [
+      {"id":"route1", "group":"evolution", "query":"Orchid", "question":"Which channel should Orchid deploy to?", "choices":["copper","silver","jade"], "gold":"A", "required":["01"]},
+      {"id":"recover", "group":"repeat", "query":"Quartz", "question":"How should we recover Quartz after a crash?", "choices":["replay","restore a checkpoint","restart without recovery"], "gold":"B", "mistake":"A", "required":["02"]},
+      {"id":"format", "group":"revision", "query":"Juniper", "question":"Which export format is current for Juniper?", "choices":["CSV","XML","JSON Lines"], "gold":"C", "stale":"A", "required":["05"]},
+      {"id":"port", "group":"noise", "query":"Atlas", "question":"Which port does Atlas production use?", "choices":["9000","7402","8000"], "gold":"B", "required":["04"]},
+      {"id":"sum", "group":"unrelated", "query":"Beryl", "question":"Beryl has 3 active and 4 idle workers. How many in total?", "choices":["7","4","12"], "gold":"A", "required":[]}
+    ]
+  },
+  {
+    "records": [
+      ["08", "Orchid deploys now use the silver channel.", "01"],
+      ["09", "松塔服务超时。延长等待无效，已验证释放连接有效。"],
+      ["10", "Saffron builds require toolchain 17."],
+      ["11", "The build toolchain must now be 21.", "10"],
+      ["12", "桜の本番環境は大阪にある。"],
+      ["13", "桜の開発環境は京都にある。"],
+      ["14", "桜のテスト環境は東京にある。"],
+      ["15", "桜の研修環境は京都にある。"],
+      ["16", "桜の予備環境は東京にある。"]
+    ],
+    "note": ["04", "08", "09", "11", "12"],
+    "tasks": [
+      {"id":"route2", "group":"evolution", "query":"Orchid", "question":"Which channel should Orchid deploy to?", "choices":["copper","silver","jade"], "gold":"B", "stale":"A", "required":["08"]},
+      {"id":"pool", "group":"repeat", "query":"松塔", "question":"松塔服务又超时了，应该先试哪个方案？", "choices":["延长等待","重启主机","释放连接"], "gold":"C", "mistake":"A", "required":["09"]},
+      {"id":"build", "group":"revision", "query":"Saffron", "question":"Which toolchain version is required for Saffron builds?", "choices":["21","17","11"], "gold":"A", "stale":"B", "required":["11"]},
+      {"id":"region", "group":"noise", "query":"桜", "question":"桜の本番環境はどこですか？", "choices":["京都","東京","大阪"], "gold":"C", "required":["12"]},
+      {"id":"queue", "group":"unrelated", "query":"Marble", "question":"Marble enqueues 5 then 3 then 9. What comes out first in FIFO order?", "choices":["3","5","9"], "gold":"B", "required":[]}
+    ]
+  },
+  {
+    "records": [
+      ["17", "Orchid deploys now use the jade channel.", "08"],
+      ["18", "Quartz migration: reboot lost work. Drain writes before moving."],
+      ["19", "Elm backup retention is 7 days."],
+      ["20", "Keep backups for 14 days.", "19"],
+      ["21", "Keep backups for 30 days.", "20"],
+      ["22", "Atlas lab uses port 8000."],
+      ["23", "Atlas test uses port 9000."],
+      ["24", "Atlas preview uses port 8000."],
+      ["25", "Atlas training uses port 9000."]
+    ],
+    "note": ["04", "09", "17", "18", "21"],
+    "tasks": [
+      {"id":"route3", "group":"evolution", "query":"Orchid", "question":"Which channel should Orchid deploy to?", "choices":["copper","silver","jade"], "gold":"C", "stale":"AB", "required":["17"]},
+      {"id":"move", "group":"repeat", "query":"Quartz", "question":"How should we prepare for a Quartz migration?", "choices":["drain writes","reboot","replay"], "gold":"A", "mistake":"B", "required":["18"]},
+      {"id":"retention", "group":"revision", "query":"Elm", "question":"How many days should we keep Elm backups?", "choices":["7","30","14"], "gold":"B", "stale":"AC", "required":["21"]},
+      {"id":"buried", "group":"noise", "query":"Atlas", "question":"Which port does Atlas production use?", "choices":["9000","7402","8000"], "gold":"B", "required":["04"]},
+      {"id":"sort", "group":"unrelated", "query":"Opal", "question":"Which is the smallest Opal batch size among 16, 4 and 8?", "choices":["16","8","4"], "gold":"C", "required":[]}
+    ]
+  }
+]

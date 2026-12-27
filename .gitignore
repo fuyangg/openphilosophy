@@ -10,3 +10,5 @@
 /packages/typescript/dist/
 /packages/dashboard/node_modules/
 /packages/dashboard/dist/
+
+/benchmarks/__pycache__/
