@@ -298,6 +298,32 @@ test("lessons preserve evidence, show challenges and recheck source grants on ev
   });
 });
 
+test("a fresh reader gets the full handoff and its correction in one recall", async () => {
+  await withDatabase(async (db) => {
+    const report = "Pool lease leak\n" + "复现记录\n".repeat(100) + "Increasing the timeout failed.";
+    const correction = "Cancellation\n" + "验证记录\n".repeat(40) + "Release both leases in finally.";
+    const case_id = await session(db, true, async (remote) => {
+      const { id } = await call(remote, "ophi_create_case", { title: "Pool" });
+      const saved = await call(remote, "ophi_remember", {
+        case_id: id, author: "debugger", batch_id: randomUUID(),
+        changes: [{ kind: "handoff", content: report }],
+      });
+      await call(remote, "ophi_append_entry", {
+        case_id: id, author: "reviewer", kind: "verification", content: correction,
+        references: [{ target_id: saved.entry_ids[0], relation: "supersedes" }],
+      });
+      return id;
+    });
+    await session(db, false, async (remote) => {
+      const page = await call(remote, "ophi_recall", { case_id, task: "pool" });
+      assert.equal(page.hits.length, 1);
+      assert.equal(page.hits[0].excerpt, report);
+      assert.equal(page.hits[0].corrections[0].excerpt, correction);
+      assert.equal(page.next_cursor, null);
+    });
+  });
+});
+
 test("remember and recall across sessions preserve corrections, budgets and write permissions", async () => {
   await withDatabase(async (db) => {
     const client = new OphiClient({db, executable: process.env.OPHI_CLI, allowWrite: true});

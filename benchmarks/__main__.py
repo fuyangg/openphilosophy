@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from .metrics import report, summarize
-from .retrieval import BUDGET, LIMIT, replay
+from .retrieval import LIMIT, replay
 from .solver import solve
 
 DATA = Path(__file__).with_name("tasks.json")
@@ -22,6 +22,10 @@ def main():
     parser.add_argument("--cli", default="target/debug/ophi")
     parser.add_argument("--legacy", help="separate binary for seeding and case search")
     parser.add_argument("--out", type=Path, help="new JSON trace file")
+    parser.add_argument(
+        "--historical-800", dest="budget", action="store_const", const=800,
+        help="reproduce the published 800-byte recall and prompt limits",
+    )
     parser.add_argument(
         "--solver", nargs=argparse.REMAINDER, help="optional local command and args"
     )
@@ -39,10 +43,10 @@ def main():
         "fixture_sha256": hashlib.sha256(data).hexdigest(),
         "search": version(legacy),
         "recall": version(args.cli),
-        "budget": BUDGET,
+        "budget": args.budget,
         "limit": LIMIT,
     }
-    rows = replay(snapshots, args.cli, legacy)
+    rows = replay(snapshots, args.cli, legacy, budget=args.budget)
     if args.solver:
         run["model_sha256"] = solve(args.solver, rows, tasks)
     stats = summarize(rows, tasks)

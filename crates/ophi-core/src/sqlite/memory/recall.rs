@@ -5,6 +5,7 @@ use super::*;
 pub struct Recall {
     pub case_id: String,
     pub task: String,
+    /// Opt into compact excerpts with a ceiling in compact JSON bytes.
     pub budget_tokens: Option<usize>,
     pub limit: Option<usize>,
     pub after: Option<String>,
@@ -68,14 +69,18 @@ fn snippet(text: &str, terms: &[String], length: usize) -> String {
 
 // Rebuild each hit from the same source snapshot. Inbound corrections can be
 // relevant even when none of their words match the original query.
-fn hit(db: &Connection, case_id: &str, id: &str, terms: &[String]) -> Result<RecallHit, Error> {
+fn hit(db: &Connection, query: &Recall, id: &str, terms: &[String]) -> Result<RecallHit, Error> {
+    let case_id = &query.case_id;
+    let compact = query.budget_tokens.is_some();
     let record: String = db.query_row(
         "SELECT record FROM entries WHERE case_id=?1 AND id=?2",
         params![case_id, id],
         |row| row.get(0),
     )?;
     let entry: Entry = serde_json::from_str(&record)?;
-    let excerpt = if let Ok(lesson) = lesson::decode(&entry) {
+    let excerpt = if !compact {
+        entry.content
+    } else if let Ok(lesson) = lesson::decode(&entry) {
         snippet(
             &format!(
                 "{} | {} | {}",
@@ -101,16 +106,22 @@ fn hit(db: &Connection, case_id: &str, id: &str, terms: &[String]) -> Result<Rec
                 .as_str()
                 .map_err(|_| invalid("invalid record"))?,
         )?;
-        let text = lesson::decode(&source)
-            .map(|l| l.statement)
-            .unwrap_or(source.content);
+        let excerpt = if compact {
+            let text = lesson::decode(&source)
+                .map(|l| l.statement)
+                .unwrap_or(source.content);
+            text.chars().take(112).collect()
+        } else {
+            source.content
+        };
         corrections.push(Correction {
             entry_id: row.get(0)?,
             relation: row.get(1)?,
-            excerpt: text.chars().take(112).collect(),
+            excerpt,
         });
     }
-    let more_links = entry.references.len() > 2 || corrections.len() > 2;
+    let evidence_limit = if compact { 2 } else { entry.references.len() };
+    let more_links = entry.references.len() > evidence_limit || corrections.len() > 2;
     corrections.truncate(2);
     Ok(RecallHit {
         entry_id: entry.id,
@@ -119,7 +130,7 @@ fn hit(db: &Connection, case_id: &str, id: &str, terms: &[String]) -> Result<Rec
         evidence_ids: entry
             .references
             .into_iter()
-            .take(2)
+            .take(evidence_limit)
             .map(|r| r.target_id)
             .collect(),
         corrections,
@@ -185,9 +196,14 @@ impl SqliteRepository {
     pub fn recall(&self, query: Recall) -> Result<RecallPage, Error> {
         bounded(&query.task, "task", 512)?;
         let limit = query.limit.unwrap_or(5);
-        let budget = query.budget_tokens.unwrap_or(800);
-        if !(1..=10).contains(&limit) || !(512..=8192).contains(&budget) {
-            return Err(invalid("limit must be 1..10 and budget_tokens 512..8192"));
+        if !(1..=10).contains(&limit) {
+            return Err(invalid("limit must be 1..10"));
+        }
+        if query
+            .budget_tokens
+            .is_some_and(|b| !(512..=8192).contains(&b))
+        {
+            return Err(invalid("budget_tokens must be 512..8192 when supplied"));
         }
         let (score, seq) = cursor(query.after.as_deref())?;
         let mut terms: Vec<_> = query
@@ -244,7 +260,10 @@ impl SqliteRepository {
         for (i, (id, rank, position)) in matches.iter().take(limit).enumerate() {
             let previous = page.next_cursor.take();
             page.next_cursor = (i + 1 < matches.len()).then(|| format!("{rank}:{position}"));
-            page.hits.push(hit(&db, &query.case_id, id, &terms)?);
+            page.hits.push(hit(&db, &query, id, &terms)?);
+            let Some(budget) = query.budget_tokens else {
+                continue;
+            };
             if i == 0 {
                 while !page.fits(budget)? {
                     if !page.hits[0].shrink(&terms) {

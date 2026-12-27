@@ -65,7 +65,7 @@ enum Command {
 
 #[derive(Subcommand)]
 enum CaseCommand {
-    /// Recall matching evidence within a budget (JSON on stdin).
+    /// Recall matching records and direct corrections (JSON on stdin).
     Recall,
     /// Atomically append a batch and optional status delta (JSON on stdin).
     Remember,

@@ -37,7 +37,7 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 | **Local-first** | SQLite transactions keep each write atomic in a local database. |
 | **Model-agnostic** | Open entry kinds and a JSON CLI work with human or agent workflows. |
 
-**v0.5 development preview.** [Recall evidence within a budget and record a batch](spec/v0.5.md). See [measured costs against v0.4 and Markdown](docs/validation.md#memory-cost-comparison).
+**v0.5 development preview.** [Record findings once and recall their full text in another session](spec/v0.5.md). See [the cost of retrieving the same complete records](benchmarks/README.md#complete-record-replay).
 [Run the v0.5.1 evaluation](benchmarks/README.md) to compare first-read evidence and model answers against a maintained Markdown note.
 
 [Record a lesson and trace later counterexamples](spec/v0.4.md). [Search evidence and export a portable snapshot](spec/v0.3.md). Find a Case by title and pick up from its latest published conclusions, completed work, and open items. Each status item links to its evidence. Read recent entries first when the investigation has moved on.

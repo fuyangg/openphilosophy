@@ -1,5 +1,10 @@
 # First-read results for v0.5.1
 
+These historical results use `--historical-800`. On the same fixture the
+new full-text default delivered 10/12 required records and 4/5 corrections,
+recovering `region` while still missing `retention` and `buried`. The model
+scores and observations below belong to the original compact run.
+
 **The preview missed three required facts, including a second correction.**
 The maintained five-line note exposed every required fact on this small
 fixture. Both CLI arms gave the model less context. No maintenance time

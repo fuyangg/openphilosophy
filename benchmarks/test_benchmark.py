@@ -1,11 +1,14 @@
 """Offline checks against the real CLI plus negative controls for the scorer."""
 
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from .__main__ import DATA
 from .metrics import outcomes, summarize
-from .retrieval import ARMS, BUDGET, LIMIT, project, replay
+from .retrieval import ARMS, LIMIT, cli, project, replay
+from .reuse import collect
 from .solver import grade, requests
 
 
@@ -31,10 +34,16 @@ class RetrievalTest(unittest.TestCase):
                 for row in self.rows:
                     if row["task"] == task["id"]:
                         self.assertTrue(set(row["shown"]) <= keys)
-                        self.assertLessEqual(len(row["context"].encode()), BUDGET)
                         self.assertLessEqual(len(row["shown"]), LIMIT)
-                        if row["arm"] == "recall":
-                            self.assertLessEqual(row["response_bytes"], BUDGET)
+
+    def test_historical_ceiling_is_opt_in(self):
+        rows = replay(self.snapshots, "target/debug/ophi", "target/debug/ophi", budget=800)
+        for row in rows:
+            self.assertLessEqual(len(row["context"].encode()), 800)
+            if row["arm"] == "recall":
+                self.assertLessEqual(row["response_bytes"], 800)
+        self.assertIn("region", summarize(rows, self.tasks)["recall"]["missed"])
+        self.assertNotIn("region", summarize(self.rows, self.tasks)["recall"]["missed"])
 
     def test_evidence_is_not_success(self):
         stats = summarize(self.rows, self.tasks)
@@ -50,6 +59,30 @@ class RetrievalTest(unittest.TestCase):
             if row["arm"] == "recall" and self.tasks[row["task"]]["group"] == "unrelated":
                 self.assertFalse(row["shown"])
 
+    def test_complete_record_cost_includes_follow_up_reads(self):
+        exe = "target/debug/ophi"
+        with tempfile.TemporaryDirectory() as root:
+            db = Path(root) / "handoff.db"
+            case = cli(exe, db, "case", "create", "--title", "Handoff")["id"]
+            originals = {}
+            for i in range(LIMIT + 1):
+                text = f"Pool v{i}\n" + "verified " * 30 + "Cancellation still fails."
+                entry = cli(exe, db, "entry", "append", payload=dict(
+                    case_id=case, kind="handoff", content=text, author="writer", references=[]
+                ))
+                originals[entry["id"]] = text
+            args = (exe, db, case, "pool", originals, lambda value: len(json.dumps(value)))
+            expected = list(reversed(originals))[:LIMIT]
+            for historical in (False, True):
+                ids, usage = collect(*args, historical=historical)
+                self.assertEqual(ids, expected)
+                self.assertEqual(usage["gets"], LIMIT if historical else 0)
+                self.assertEqual(usage["reads"], usage["pages"] + usage["gets"])
+                if historical:
+                    self.assertGreater(usage["pages"], 1)
+                else:
+                    self.assertEqual(usage["reads"], 1)
+
     def test_reference_evidence_and_legacy_traces(self):
         legacy = []
         for row in self.rows:
@@ -61,7 +94,9 @@ class RetrievalTest(unittest.TestCase):
 
     def test_excerpts(self):
         items = [("1", ""), ("2", "partial"), ("3", "full"), ("3", "full"), ("4", "桜" * 400)]
-        result = project(items, {"2": "partial text", "3": "full"})
+        records = {"2": "partial text", "3": "full", "4": "桜" * 400}
+        self.assertEqual(project(items, records)["full"], ["3", "4"])
+        result = project(items, records, budget=800)
         self.assertEqual(result["shown"], ["2", "3"])
         self.assertEqual(result["full"], ["3"])
 

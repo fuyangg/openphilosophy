@@ -21,6 +21,44 @@ retrieval metrics. Pass `--legacy /path/to/v0.4/ophi` to seed and search with a
 separate binary. Pass `--cli /path/to/new/ophi` to change the recall binary.
 Each output file must be new. JSON contains CLI versions, fixture digest,
 summary, rendered context, complete evidence IDs, response sizes and timings.
+The default run has no recall or prompt byte ceiling (`budget: null`).
+Use `--historical-800` before `--solver` to reproduce the earlier
+[published model runs](results.md). Use a CLI from this revision for the
+new default. Earlier preview binaries implicitly applied their own limit.
+
+### Complete record replay
+
+This optional experiment checks whether another session can recover the
+same complete records in fewer calls. It uses the 231 Django issue titles
+from [SWE-bench Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified).
+Download the pinned test split to a temporary directory. The script checks
+the file digest before reading it. The tokenizer may download its encoding.
+
+```sh
+work=$(mktemp -d)
+curl -fLsS -o "$work/verified.parquet" \
+  https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/resolve/c104f840cc67f8b6eec6f759ebc8b2693d585d4a/data/test-00000-of-00001.parquet
+uv run --no-project --with duckdb==2.0.1 --with tiktoken==0.14.0 python -m benchmarks.reuse "$work/verified.parquet"
+```
+
+Query before writing each title, grouping equal creation timestamps. Use up
+to eight distinct words from the title. Both readers must recover the same
+first five matches in order, or all matches if fewer exist. The compact
+reader follows cursors and gets individual originals only when the fixture
+shows a truncated title. This gives it free knowledge of truncation.
+
+One local run, counting compact JSON arguments and data with `o200k_base`
+including the same 231 writes per condition, produced these totals.
+
+| Mode | Recall calls | Extra entry reads | Write tokens | Read tokens | Total tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Explicit 800 bytes | 420 | 404 | 36,392 | 147,317 | 183,709 |
+| Full text | 231 | 0 | 36,392 | 79,387 | 115,779 |
+
+IDs and timestamps vary. This measures the cost of obtaining complete titles
+when they are required. An agent able to act on partial text may make fewer
+calls in compact mode. This excludes setup, transport wrappers, model work
+and code execution. It cannot establish repair accuracy or total agent savings.
 
 ### Optional local inference
 
@@ -72,7 +110,7 @@ the same question and answer permutations.
 | none | Empty context |
 | markdown | A manually curated five-line MEMORY.md per snapshot, shared across its questions. A strong control with all necessary facts retained and free maintenance. |
 | search | One literal `case search` with a limit of five |
-| recall | One `case recall` with a limit of five and an 800-byte data budget, including direct correction excerpts |
+| recall | One `case recall` with a limit of five, including direct corrections |
 | bigrams | Local lexical vector ranking by cosine on character bigrams, unigrams for a single character. No semantic embeddings. |
 | reference_evidence | Reference Evidence supplies only the original records selected by the task's human annotators. The model still chooses an answer. |
 
@@ -80,10 +118,11 @@ This control skips retrieval so we can measure errors even when the model sees
 all required evidence. When comparing older runs, map the former arm name
 `oracle` to `reference_evidence`. The scorer accepts either label.
 
-All arms show up to five distinct nonempty excerpts and 800 UTF-8 bytes,
-including short chronological IDs. The first occurrence wins. The projection
+All arms show up to five distinct nonempty texts with short chronological
+IDs. The first occurrence wins. The projection
 preserves retrieval order, puts each correction after its hit and drops tool
-metadata, including relation names. The raw search page can exceed 800 bytes.
+metadata, including relation names. Only `--historical-800` caps the recall
+page and each arm's projected context at 800 UTF-8 bytes apiece.
 No pagination or follow-up reads. The rendered order and text can reveal the
 source indirectly. No future records are available.
 

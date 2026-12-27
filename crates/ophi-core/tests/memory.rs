@@ -282,6 +282,52 @@ fn preserve_short_claims_when_only_the_end_matches() {
 }
 
 #[test]
+fn default_recall_keeps_full_reports_corrections_and_evidence_across_pages() {
+    let mut db = SqliteRepository::open(":memory:").unwrap();
+    let case = create(&mut db);
+    let ids = db.remember(input(&batch(&case))).unwrap().entry_ids;
+    let other = db.remember(input(&batch(&case))).unwrap().entry_ids;
+    let evidence = [&ids[0], &ids[1], &other[0]];
+    let refs = evidence.map(|id| json!({"target_id":id,"relation":"based_on"}));
+    let report = format!(
+        "Pool handoff\n{}\nFix: release both leases.",
+        "验证".repeat(1500)
+    );
+    let mut request = batch(&case);
+    request["changes"] = json!([
+        {"kind":"observation","content":"Pool exhaustion"},
+        {"kind":"handoff","content":report,"references":refs}
+    ]);
+    let saved = db.remember(input(&request)).unwrap();
+    let correction = format!("{}\nAlso check cancellation.", "修订".repeat(200));
+    let mut revision = batch(&case);
+    revision["changes"][0] = json!({"kind":"check","content":correction,
+        "references":[{"target_id":saved.entry_ids[1],"relation":"contradicts"}]});
+    db.remember(input(&revision)).unwrap();
+
+    let page = |after| {
+        db.recall(Recall {
+            case_id: case.clone(),
+            task: "pool".into(),
+            budget_tokens: None,
+            limit: Some(1),
+            after,
+        })
+        .unwrap()
+    };
+    let first = page(None);
+    assert_eq!(first.hits.len(), 1);
+    let hit = &first.hits[0];
+    assert_eq!(hit.excerpt, report);
+    assert_eq!(hit.evidence_ids, evidence.map(String::clone));
+    assert_eq!(hit.corrections[0].excerpt, correction);
+    assert!(!hit.more_links);
+    let second = page(first.next_cursor);
+    assert_eq!(second.hits[0].entry_id, saved.entry_ids[0]);
+    assert!(second.next_cursor.is_none());
+}
+
+#[test]
 fn compact_windows_keep_the_match_and_avoid_one_hit_pages() {
     let mut db = SqliteRepository::open(":memory:").unwrap();
     let case = create(&mut db);
@@ -296,7 +342,7 @@ fn compact_windows_keep_the_match_and_avoid_one_hit_pages() {
     let page = db
         .recall(Recall {
             task: "keyword".into(),
-            budget_tokens: None,
+            budget_tokens: Some(800),
             ..query(&case)
         })
         .unwrap();

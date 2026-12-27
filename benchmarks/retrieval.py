@@ -10,7 +10,6 @@ from pathlib import Path
 
 ARMS = ("none", "markdown", "search", "recall", "bigrams", "reference_evidence")
 LIMIT = 5
-BUDGET = 800
 
 
 def compact(value):
@@ -56,17 +55,18 @@ def excerpts(page, keys):
             yield keys[link["entry_id"]], link["excerpt"]
 
 
-def project(items, records):
-    # All arms get the same evidence format, age signal, and size limit.
+def project(items, records, budget=None):
+    # Apply the historical byte ceiling only when reproducing the old run.
     shown = {}
     size = 0
     for key, text in items:
         if not text or key in shown:
             continue
         line = f"- [{key}] {text}\n"
-        size += len(line.encode())
-        if size > BUDGET:
-            break
+        if budget is not None:
+            size += len(line.encode())
+            if size > budget:
+                break
         shown[key] = line
         if len(shown) == LIMIT:
             break
@@ -74,20 +74,17 @@ def project(items, records):
     return {"context": "".join(shown.values()), "shown": list(shown), "full": full}
 
 
-def read(arm, task, records, keys, note, legacy, current, db, case):
+def read(arm, task, records, keys, note, legacy, current, db, case, budget=None):
     start = time.perf_counter()
     query = task["query"]
     if arm == "search":
         data = cli(legacy, db, "case", "search", case, "--query", query, "--limit", str(LIMIT))
         items = excerpts(data, keys)
     elif arm == "recall":
-        data = cli(
-            current,
-            db,
-            "case",
-            "recall",
-            payload={"case_id": case, "task": query, "budget_tokens": BUDGET, "limit": LIMIT},
-        )
+        payload = {"case_id": case, "task": query, "limit": LIMIT}
+        if budget is not None:
+            payload["budget_tokens"] = budget
+        data = cli(current, db, "case", "recall", payload=payload)
         items = excerpts(data, keys)
     elif arm == "markdown":
         data = note.read_text(encoding="utf-8")
@@ -101,7 +98,7 @@ def read(arm, task, records, keys, note, legacy, current, db, case):
             ids = []
         data = [(key, records[key]) for key in ids]
         items = data
-    row = project(items, records)
+    row = project(items, records, budget)
     row["ms"] = (time.perf_counter() - start) * 1000
     row["response_bytes"] = (
         len((data if arm == "markdown" else compact(data)).encode()) if data else 0
@@ -109,7 +106,7 @@ def read(arm, task, records, keys, note, legacy, current, db, case):
     return row
 
 
-def replay(snapshots, current, legacy):
+def replay(snapshots, current, legacy, budget=None):
     rows = []
     with tempfile.TemporaryDirectory() as root:
         db = Path(root) / "history.db"
@@ -142,6 +139,6 @@ def replay(snapshots, current, legacy):
             )
             for task in snapshot["tasks"]:
                 for arm in ARMS:
-                    row = read(arm, task, records, keys, note, legacy, current, db, case)
+                    row = read(arm, task, records, keys, note, legacy, current, db, case, budget)
                     rows.append(dict(arm=arm, task=task["id"], **row))
     return rows

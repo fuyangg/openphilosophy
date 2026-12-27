@@ -53,7 +53,7 @@ Use `--search-case UUID` to expose only `ophi_search_entries` for that Case. Thi
 
 | Tool | Inputs | Result |
 | --- | --- | --- |
-| [`ophi_recall`](../spec/v0.5.md#recall) | `case_id`, `task`, optional `budget_tokens`, `limit`, `after` | Ranked originals, direct corrections, latest status ID and cursor. |
+| [`ophi_recall`](../spec/v0.5.md#recall) | `case_id`, `task`, optional `limit`, `after`, `budget_tokens` | Full text and direct corrections by default. Supply `budget_tokens` only for compact excerpts. |
 | [`ophi_remember`](../spec/v0.5.md#remember) | `case_id`, `batch_id` UUID, `author`, `changes`, optional `status_delta` | Atomic batch receipt. Requires write access. |
 | `ophi_search_entries` | `case_id`, `query`, optional `kind`, `limit` | Up to 10 literal hits, newest first, plus index state. |
 | `ophi_get_lesson` | `case_id`, `entry_id` | Lesson, follow-ups and explicitly enabled external evidence. |

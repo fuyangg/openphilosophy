@@ -1,4 +1,4 @@
-//! Budgeted, Case-local reads and atomic multi-entry writes.
+//! Case-local reads and atomic multi-entry writes.
 use super::*;
 use crate::{Reference, StatusItem};
 use serde::{Deserialize, Serialize};
