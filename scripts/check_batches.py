@@ -12,7 +12,7 @@ from uuid import UUID
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
-SHA256 = "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
+SHA256 = "660e7b331afbf57249801377f8352d12d953c838bf94e1dedd6b4c42bc6766c8"
 
 
 def replay(cli, db, trace):
