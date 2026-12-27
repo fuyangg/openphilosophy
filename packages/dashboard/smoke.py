@@ -39,6 +39,19 @@ def check(exe, db):
             "case_id": case, "author": "test", "kind": "check", "content": relation,
             "references": [{"target_id": lesson["id"], "relation": relation}],
         })
+    # Later publications replace, rather than accumulate, the visible tasks.
+    for title in ["A", "B"]:
+        extra = cli("case", "create", "--title", title)["id"]
+        source = cli("entry", "append", payload={
+            "author": "test", "case_id": extra, "kind": "observation", "content": title,
+        })["id"]
+        for labels in [["obsolete"], [f"{title} %_ {i}" for i in range(11)]]:
+            tasks = [{"text": text, "entry_ids": [source]} for text in labels]
+            cli("case", "publish-status", payload={
+                "case_id": extra, "author": "agent",
+                "status": {"conclusions": [], "completed": [{"text": title, "entry_ids": [source]}],
+                           "open_items": tasks},
+            })
     before = sha256(db.read_bytes()).digest()
     server = subprocess.Popen([exe, "--db", db, "dashboard", "--port", "0"], stderr=subprocess.PIPE)
     try:
@@ -66,10 +79,34 @@ def check(exe, db):
         summary = request("/api/overview?case_id=" + case)
         assert summary["selected"]["current_status"]["conclusions"] == [item]
         info = summary["overview"]
-        assert len(info["cases"]) == 2 and info["references"] == 5 and info["authors"] == 2
+        assert len(info["cases"]) == 4 and info["references"] == 5 and info["authors"] == 2
         assert info["kinds"] == {"observation": 21, "case_status": 1, "lesson": 1, "check": 3}
         assert sum(info["days"].values()) == 26
         assert not request("/api/entries?case_id=" + other)["entries"]
+        progress = {c["id"]: c["progress"] for c in info["cases"]}
+        assert progress[other] is None and progress[case]["has_newer_entries"]
+        assert progress[case]["conclusions"] == 1 and progress[case]["open_items"] == 0
+        assert not progress[extra]["has_newer_entries"]
+        assert progress[extra]["completed"] == 1 and progress[extra]["open_items"] == 11
+        tasks = "/api/tasks?section=open_items"
+        request(tasks, 403, headers={})
+        request(tasks, 405, method="POST")
+        request(tasks + "&offset=-1", 400)
+        request(tasks + "&q=" + "x" * 513, 400)
+        request("/api/tasks?section=unknown", 400)
+        first = request(tasks)
+        assert len(first["items"]) == first["next_offset"] == 20
+        assert first["items"][0] == {"text": "B %_ 0", "entry_ids": [source],
+                                     "case_id": extra, "status_id": progress[extra]["entry_id"]}
+        last = request(tasks + "&offset=20")
+        assert [x["text"] for x in last["items"]] == ["A %_ 9", "A %_ 10"]
+        assert last["next_offset"] is None
+        assert not request(tasks + "&q=obsolete")["items"]
+        assert not request(tasks + "&q=b")["items"]
+        scoped = request(tasks + "&q=%25_%201&case_id=" + extra)
+        assert [x["text"] for x in scoped["items"]] == ["B %_ 1", "B %_ 10"]
+        assert len(request("/api/tasks?section=completed")["items"]) == 2
+        assert request("/api/tasks?section=conclusions")["items"][0]["entry_ids"] == item["entry_ids"]
         path = "/api/entries?kind=observation&q=%25_&case_id=" + case
         page = request(path)
         assert len(page["entries"]) == 20 and page["entries"][0]["id"] == record["id"]

@@ -27,7 +27,7 @@ const selected = computed(() => groups.value[active.value ?? -1])
     <div class="breakdown">
       <div class="ring">
         <svg viewBox="0 0 120 120" @mouseleave="active = undefined" aria-hidden="true">
-          <circle v-if="!total" cx="60" cy="60" r="49" stroke="#eef1f1" />
+          <circle v-if="!total" cx="60" cy="60" r="49" stroke="var(--line)" />
           <circle v-for="(group, i) in groups" :key="group.kind" cx="60" cy="60" r="49" pathLength="100"
             :stroke="group.color" :stroke-dashoffset="-group.offset"
             :stroke-dasharray="(groups.length > 1 ? group.share - Math.min(.6, group.share/4) : 100) + ' 100'"

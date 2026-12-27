@@ -7,6 +7,31 @@ pub struct CaseActivity {
     #[serde(flatten)]
     case: CaseSummary,
     entries: i64,
+    progress: Option<Progress>,
+}
+
+#[derive(Serialize)]
+struct Progress {
+    entry_id: String,
+    created_at: String,
+    completed: usize,
+    open_items: usize,
+    conclusions: usize,
+    has_newer_entries: bool,
+}
+
+#[derive(Serialize)]
+pub struct TaskPage {
+    items: Vec<Task>,
+    next_offset: Option<usize>,
+}
+
+#[derive(Serialize)]
+struct Task {
+    case_id: String,
+    status_id: String,
+    #[serde(flatten)]
+    item: crate::StatusItem,
 }
 
 #[derive(Default, Serialize)]
@@ -60,6 +85,13 @@ pub struct PreviewPage {
     next_cursor: Option<String>,
 }
 
+// Sequence numbers, rather than timestamps, define the latest publication.
+// Walk the case_id/seq index backwards until the first matching status. This
+// keeps task filtering independent of the size of older publication bodies.
+const LATEST: &str = "(SELECT seq FROM entries WHERE case_id=c.id
+    AND json_extract(record,'$.kind')=?1 AND instr(json_extract(record,'$.content'),?2)=1
+    ORDER BY seq DESC LIMIT 1)";
+
 impl SqliteRepository {
     /// All Cases for the selector, plus aggregates for one Case or the entire database.
     pub fn overview(&self, case_id: Option<&str>) -> Result<Overview, Error> {
@@ -68,24 +100,42 @@ impl SqliteRepository {
         }
         let tx = self.connection.unchecked_transaction()?;
         let mut overview = Overview::default();
-        let mut cases = tx.prepare(
-            "SELECT c.id, json_extract(c.record,'$.title'), json_extract(c.record,'$.created_at'),
-                    count(e.seq)
-             FROM cases c LEFT JOIN entries e ON c.id=e.case_id
-             GROUP BY c.id ORDER BY max(e.seq) DESC, c.id",
-        )?;
-        overview.cases = cases
-            .query_map([], |r| {
-                Ok(CaseActivity {
-                    case: CaseSummary {
-                        id: r.get(0)?,
-                        title: r.get(1)?,
-                        created_at: r.get(2)?,
-                    },
-                    entries: r.get(3)?,
+        let mut cases = tx.prepare(&format!(
+            "WITH activity AS (
+                SELECT case_id, count(*) AS n, max(seq) AS last_seq FROM entries GROUP BY case_id
+            )
+            SELECT c.id, json_extract(c.record,'$.title'), json_extract(c.record,'$.created_at'),
+                   coalesce(a.n,0), e.record, a.last_seq > e.seq
+            FROM cases c LEFT JOIN activity a ON c.id=a.case_id
+            LEFT JOIN entries e ON e.seq={LATEST}
+            ORDER BY a.last_seq DESC, c.id"
+        ))?;
+        let mut rows = cases.query(params![STATUS_KIND, STATUS_PREFIX])?;
+        while let Some(r) = rows.next()? {
+            let progress = if let Some(record) = r.get::<_, Option<String>>(4)? {
+                let entry: Entry = serde_json::from_str(&record)?;
+                let has_newer_entries = r.get(5)?;
+                status(&entry).map(|s| Progress {
+                    entry_id: entry.id,
+                    created_at: entry.created_at,
+                    completed: s.completed.len(),
+                    open_items: s.open_items.len(),
+                    conclusions: s.conclusions.len(),
+                    has_newer_entries,
                 })
-            })?
-            .collect::<Result<_, _>>()?;
+            } else {
+                None
+            };
+            overview.cases.push(CaseActivity {
+                case: CaseSummary {
+                    id: r.get(0)?,
+                    title: r.get(1)?,
+                    created_at: r.get(2)?,
+                },
+                entries: r.get(3)?,
+                progress,
+            });
+        }
         let mut activity = tx.prepare(
             "SELECT date(json_extract(record,'$.created_at')), json_extract(record,'$.kind'),
                     count(*), sum(json_array_length(record,'$.references'))
@@ -105,6 +155,59 @@ impl SqliteRepository {
             |r| r.get(0),
         )?;
         Ok(overview)
+    }
+
+    /// Page the current items without loading historic reports or their evidence bodies.
+    pub fn tasks(
+        &self,
+        case_id: Option<&str>,
+        section: &str,
+        query: &str,
+        offset: usize,
+    ) -> Result<TaskPage, Error> {
+        if let Some(id) = case_id {
+            valid_id(id)?;
+        }
+        if !matches!(section, "open_items" | "completed" | "conclusions") || query.len() > 512 {
+            return Err(Error::Validation("invalid task filter".into()));
+        }
+        let mut stmt = self.connection.prepare(&format!(
+            "SELECT e.record FROM cases c JOIN entries e ON e.seq={LATEST}
+            WHERE (?3 IS NULL OR c.id=?3) ORDER BY e.seq DESC"
+        ))?;
+        let mut rows = stmt.query(params![STATUS_KIND, STATUS_PREFIX, case_id])?;
+        let mut items = Vec::new();
+        let mut skip = offset;
+        while let Some(row) = rows.next()? {
+            let entry: Entry = serde_json::from_str(&row.get::<_, String>(0)?)?;
+            let Some(s) = status(&entry) else { continue };
+            let values = match section {
+                "completed" => s.completed,
+                "conclusions" => s.conclusions,
+                _ => s.open_items,
+            };
+            for item in values.into_iter().filter(|item| item.text.contains(query)) {
+                if skip > 0 {
+                    skip -= 1;
+                    continue;
+                }
+                if items.len() == 20 {
+                    return Ok(TaskPage {
+                        items,
+                        next_offset: Some(offset + 20),
+                    });
+                }
+                items.push(Task {
+                    case_id: entry.case_id.clone(),
+                    status_id: entry.id.clone(),
+                    item,
+                });
+            }
+        }
+        Ok(TaskPage {
+            items,
+            next_offset: None,
+        })
     }
 
     /// Keep large records out of list responses. The cursor is exclusive in append order.
@@ -170,6 +273,7 @@ impl SqliteRepository {
 #[derive(Serialize)]
 pub struct RelatedEntry {
     id: String,
+    author: String,
     relation: String,
     kind: String,
     preview: String,
@@ -204,6 +308,7 @@ impl SqliteRepository {
                 nodes.push(RelatedEntry {
                     preview: preview(&neighbor),
                     id: neighbor.id,
+                    author: neighbor.author,
                     relation: row.get(1)?,
                     kind: neighbor.kind,
                     created_at: neighbor.created_at,

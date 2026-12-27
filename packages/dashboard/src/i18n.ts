@@ -16,19 +16,28 @@ export function switchLanguage() {
 }
 
 const messages = {
+  tasks: ['任务', 'Tasks'], progress: ['任务进度', 'Task progress'], workflow: ['证据时间线', 'Evidence timeline'],
+  latestStatus: ['按各案例最新发布的状态统计', 'Based on the latest status per Case'],
+  noTasks: ['暂无已发布的任务', 'No published tasks'], noMatches: ['没有匹配的条目', 'No matching items'],
+  night: ['切换到深色模式', 'Switch to dark mode'], day: ['切换到浅色模式', 'Switch to light mode'],
+  openTasks: ['待办任务', 'Open tasks'], doneTasks: ['已完成任务', 'Completed'],
+  sourcesCount: ['引用数量', 'Citations'], updated: ['个案例在发布后有新记录', 'Cases with newer entries'],
+  updatedOne: ['个案例在发布后有新记录', 'Case with newer entries'],
+  publication: ['查看发布状态', 'View published status'], stale: ['数据已更新，请刷新', 'Data changed. Refresh to update.'],
+
   overview: ['总览', 'Overview'], cases: ['案例库', 'Cases'], entries: ['记录', 'Entries'],
   readOnly: ['只读', 'Read only'], dashboard: ['探索总览', 'Investigation overview'],
   allEntries: ['全部记录', 'All entries'], selectCase: ['选择案例', 'Select Case'],
   allCases: ['全部案例', 'All Cases'], refresh: ['刷新数据', 'Refresh'],
   failed: ['读取失败，请检查本地服务和查询长度。', 'Could not read data. Check the local server and query length.'],
-  retry: ['重试', 'Retry'], loading: ['加载中…', 'Loading…'], activeDays: ['活跃天数', 'Active days'],
+  retry: ['重试', 'Retry'], loading: ['加载中…', 'Loading…'],
   caseCount: ['案例总数', 'Total Cases'], entryCount: ['记录总数', 'Total entries'],
   links: ['记录引用', 'References'], authors: ['参与作者', 'Authors'],
   noStatus: ['尚未发布案例状态', 'No status published yet'],
   published: ['状态发布于', 'Status published'], newer: ['发布后有新记录', 'Newer entries available'],
   conclusions: ['结论', 'Conclusions'], completed: ['已完成', 'Completed'], open_items: ['待办', 'Open items'],
   caseSearch: ['搜索案例名称', 'Find a Case by title'], created: ['创建于', 'Created'],
-  noCases: ['没有找到案例', 'No Cases found'], recent: ['最近记录', 'Recent entries'],
+  noCases: ['没有找到案例', 'No Cases found'], recent: ['最近动态', 'Recent activity'],
   viewAll: ['查看全部', 'View all'], query: ['搜索正文，区分大小写', 'Search text (case-sensitive)'],
   allKinds: ['全部类型', 'All kinds'], kind: ['类型', 'Kind'], content: ['记录内容', 'Entry'],
   case: ['所属案例', 'Case'], author: ['作者', 'Author'], time: ['时间', 'Time'],
@@ -56,7 +65,7 @@ const labels = new Map(Object.entries({
   counterexample: '反例', verifies: '验证', contradicts: '反驳', supersedes: '取代',
   based_on: '依据', summarizes: '总结', supports: '支持', relates_to: '相关',
 }))
-export const label = (value: string) => language.value === 'zh' ? labels.get(value) ?? value : value
+export const label = (value: string) => language.value === 'zh' ? labels.get(value) ?? value : value === 'case_status' ? 'Status' : value
 export const count = (n: number) => n.toLocaleString(language.value)
 watchEffect(() => {
   document.documentElement.lang = language.value === 'zh' ? 'zh-CN' : 'en'

@@ -107,7 +107,7 @@ dialog { width: min(95%, 1080px); }
 article { padding-top: 4px; }
 article .row { z-index: 1; border-bottom: 1px solid var(--line); }
 h3 { margin: 18px 0 8px; }
-h4 { margin: 0 0 10px; color: #4f6369; font-size: 13px; }
+h4 { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 .graph { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 44px; margin: 20px 0; align-items: center; }
 .graph section { position: relative; }
 .focus { grid-column: 2; grid-row: 1; }
@@ -115,17 +115,17 @@ h4 { margin: 0 0 10px; color: #4f6369; font-size: 13px; }
 .follow_ups { grid-column: 3; grid-row: 1; }
 .neighbors { max-height: 310px; overflow: auto; display: grid; gap: 9px; padding: 2px; }
 .neighbors:not(:has(button:nth-child(4))) { max-height: none; }
-.node { background: #f8faf9; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 7px; text-align: left; padding: 12px 14px; line-height: 1.5; }
-button.node:hover { border-color: var(--green); background: #f3faf7; }
-.node b { color: var(--green); font-size: 13px; }
-.node[data-relation=contradicts] b { color: #af402e; }
-.node[data-relation=supersedes] b { color: #6653b5; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 7px; text-align: left; padding: 12px 14px; line-height: 1.5; }
+button.node:hover { border-color: var(--mint); background: var(--hover); }
+.node b { color: var(--mint); font-size: 13px; }
+.node[data-relation=contradicts] b { color: var(--pink); }
+.node[data-relation=supersedes] b { color: var(--violet); }
 .node span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .node small, .identity { color: var(--muted); }
-.selected { background: #12594f; color: white; padding: 18px; gap: 14px; }
+.selected { background: var(--hover); border-color: var(--mint); padding: 18px; gap: 14px; }
 .selected span { -webkit-line-clamp: 5; }
-.selected b, .selected small { color: #c0e7dc; }
-.graph section:has(button)::after { position: absolute; top: 50%; color: var(--green); content: '⟵'; font-size: 25px; width: 44px; text-align: center; }
+.selected b, .selected small { color: var(--mint); }
+.graph section:has(button)::after { position: absolute; top: 50%; color: var(--mint); content: '⟵'; font-size: 25px; width: 44px; text-align: center; }
 .sources::after { left: 100%; }
 .follow_ups::after { right: 100%; }
 .identity { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 13px; }
