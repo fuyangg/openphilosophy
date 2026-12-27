@@ -1,5 +1,7 @@
 mod dashboard;
-pub use dashboard::{CaseActivity, EntryGraph, EntryPreview, Overview, PreviewPage, RelatedEntry};
+pub use dashboard::{
+    CaseActivity, EntryGraph, EntryPreview, Overview, PreviewPage, RelatedEntry, TaskPage,
+};
 mod lesson;
 pub use lesson::{EvidenceLocator, FollowUp, Lesson, LessonView};
 mod archive;

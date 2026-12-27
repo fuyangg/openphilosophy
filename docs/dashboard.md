@@ -2,7 +2,20 @@
 
 The read-only dashboard is built into the release executable. No Node.js, Rust, CDN or
 separate web server is needed to run it. The UI follows the browser language (Chinese or English). Use EN or 中文 to switch.
-The choice stays in browser storage when available. Original records remain unchanged.
+The default theme is pixel neon at night. Use the sun or moon in the header to switch
+between light and dark. The browser saves the language and theme locally when storage
+is available. Original records remain unchanged.
+
+![Task progress and recent activity in the dark theme, using synthetic Cases](assets/dashboard-neon.png)
+
+The preview uses sample data. To try the current checkout from the repository root
+with Node.js 24, stable Rust and a C compiler, supply your existing database path.
+
+```sh
+npm --prefix packages/dashboard ci
+npm --prefix packages/dashboard run build
+cargo run --locked --features dashboard --bin ophi -- --db /path/to/history.db dashboard
+```
 
 ## Run a binary
 
@@ -48,14 +61,25 @@ For a different filename append `--db /data/other.db dashboard --container` to t
 - This is a local viewer without authentication. Anyone who can reach the API can
   read **all Cases** in the selected database. Case selection is a display filter.
   Share the executable or image separately from private data.
-- Overview (总览) shows counts, daily activity ending on the last recorded UTC day, the top
-  five kinds and a combined remainder. References count outgoing links and
-  authors count distinct author strings. Select a Case to see its published status
-  and follow supporting IDs. Refresh to pick up new writes.
-- Cases (案例库) filters Case titles. Entries (记录) searches literal, case-sensitive content in
-  reverse append order, 20 previews per page. Open a record to read its full text
-  and follow references. The overview scans the database on refresh and Case changes.
-  Simultaneous appends may appear in the list before the counts update.
+- Overview (总览) shows open and completed tasks, recent entries and activity through
+  the last recorded UTC day. Choose a Case to scope the tasks, entries and charts.
+  The Case count always covers the whole library. References count outgoing links
+  and authors count distinct author strings.
+- Progress is the completed item count divided by completed plus open items, summed
+  across the latest published status of each Case in scope. Conclusions are separate.
+  A dash means there are no published tasks. These counts describe the current
+  reports. They do not measure effort, track live agents or deduplicate similar tasks
+  across Cases. A newer-entry marker means work was recorded after publication.
+- Tasks (任务) searches the selected section using case-sensitive literal text. Search
+  filters the rows and keeps the progress totals for the selected scope. Expand a row
+  to see its own cited entries in timestamp order. Follow a step to view the original
+  and any later references, or open the full publication.
+- Cases (案例库) filters Case titles. Entries (记录) searches literal, case-sensitive
+  content in reverse append order, 20 previews per page. Open a record to read its
+  full text and follow references.
+- Use Refresh to pick up new writes. Overview aggregates scan the database. The
+  task list, counts and recent entries are read separately. If a status changes
+  during pagination, refresh to restart from the latest publication.
 
 ## Build and share
 
@@ -96,7 +120,15 @@ also shows its scope and limitations. External lesson locators remain unresolved
 
 解压后运行 `./ophi --db /你的路径/history.db dashboard`，访问
 [本机网页](http://127.0.0.1:8787/)。Windows 下使用 `ophi.exe`。
-右上角可切换中英文。选择案例后，展开结论或待办，点击证据编号即可查看原文。
+默认使用深色像素霓虹主题，右上角可以切换深浅模式和中英文。
+
+总览按各案例最新发布的状态汇总，完成率为已完成条数除以待办与已完成条数之和。
+结论单独展示。没有已发布任务时显示短横线。进度表示当前报告中任务的完成比例，
+无法直接反映工作量或正在运行的 Agent。看到“发布后有新记录”时，可先查看最近动态。
+点击刷新按钮读取其他会话写入的新记录。
+
+在任务页选择待办、已完成或结论，在当前分类内按原文搜索。展开任务可以按时间查看
+它引用的证据、作者和发布状态。点击任一记录进入证据关系图。
 箭头指向被引用的记录。左侧列出来源，右侧列出最近 100 个后续引用。
 可以继续点击任一节点，查看验证、反例和修订，或复制当前记录 ID 供 CLI 查询。
 

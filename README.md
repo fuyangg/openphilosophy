@@ -48,7 +48,8 @@ OpenPhilosophy preserves the failures, discoveries, and evidence behind an inves
 release archive for a single executable with the responsive Vue 3 viewer built in.
 Run `./ophi --db ./history.db dashboard` with an existing database, then open
 [127.0.0.1:8787](http://127.0.0.1:8787/). The viewer is read-only and can see
-every Case in that database. Keep it on loopback.
+every Case in that database. Keep it on loopback. The [development preview](docs/dashboard.md)
+adds a pixel-neon overview, light and dark themes, and a timeline of evidence for each task.
 
 To build the CLI alone from source, install Rust stable and a C compiler for bundled SQLite.
 

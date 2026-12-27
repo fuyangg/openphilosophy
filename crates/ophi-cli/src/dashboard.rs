@@ -50,6 +50,28 @@ async fn overview(State(db): State<PathBuf>, Query(filter): Query<Filters>) -> A
     .await
 }
 
+#[derive(Deserialize)]
+struct TaskFilters {
+    case_id: Option<String>,
+    section: String,
+    #[serde(default)]
+    q: String,
+    #[serde(default)]
+    offset: usize,
+}
+
+async fn tasks(State(db): State<PathBuf>, Query(filter): Query<TaskFilters>) -> ApiResult {
+    read(db, move |repo| {
+        Ok(serde_json::to_value(repo.tasks(
+            filter.case_id.as_deref(),
+            &filter.section,
+            &filter.q,
+            filter.offset,
+        )?)?)
+    })
+    .await
+}
+
 async fn entries(State(db): State<PathBuf>, Query(filter): Query<Filters>) -> ApiResult {
     read(db, move |repo| {
         Ok(serde_json::to_value(repo.previews(
@@ -122,6 +144,7 @@ pub fn serve(db: PathBuf, port: u16, container: bool) -> Result<Value, Error> {
             }),
         )
         .route("/api/overview", get(overview))
+        .route("/api/tasks", get(tasks))
         .route("/api/entries", get(entries))
         .route("/api/entries/{id}", get(entry))
         .layer(middleware::from_fn(local_only))

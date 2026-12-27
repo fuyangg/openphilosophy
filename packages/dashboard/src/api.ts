@@ -1,4 +1,9 @@
-interface Case { id: string; title: string; created_at: string; entries: number }
+export type Section = 'open_items' | 'completed' | 'conclusions'
+export type Counts = Record<Section, number>
+export interface Progress extends Counts { entry_id: string; created_at: string; has_newer_entries: boolean }
+export interface Case { id: string; title: string; created_at: string; entries: number; progress: Progress | null }
+export interface Task extends Item { case_id: string; status_id: string }
+export interface TaskPage { items: Task[]; next_offset: number | null }
 interface Item { text: string; entry_ids: string[] }
 interface Status { created_at: string; conclusions: Item[]; completed: Item[]; open_items: Item[] }
 export interface Snapshot {
@@ -28,9 +33,10 @@ export async function get<T>(path: string, params: Record<string, string> = {}):
 }
 
 export const stamp = (iso: string) => new Date(iso).toISOString().slice(0, 16).replace('T', ' ')
-export const palette = ['#15796e', '#f3ac5d', '#8796dc', '#74c3b2', '#df8170', '#bfc9ca']
+export const palette = ['var(--mint)', 'var(--violet)', 'var(--gold)', 'var(--pink)', 'var(--blue)', 'var(--muted)']
 
 interface Neighbor {
+  author: string
   id: string
   kind: string
   relation: string

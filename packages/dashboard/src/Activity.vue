@@ -41,12 +41,12 @@ const path = computed(() => series.value.map(({ n }, i, data) => {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-            <stop stop-color="#31aa91" stop-opacity=".31" />
-            <stop offset="1" stop-color="#31aa91" stop-opacity=".02" />
+            <stop stop-color="var(--mint)" stop-opacity=".31" />
+            <stop offset="1" stop-color="var(--mint)" stop-opacity=".02" />
           </linearGradient>
         </defs>
         <path :d="path + ' L100 100 H0Z'" fill="url(#fill)" />
-        <path :d="path" vector-effect="non-scaling-stroke" fill="none" stroke="#118274" stroke-width="2.6" />
+        <path :d="path" vector-effect="non-scaling-stroke" fill="none" stroke="var(--mint)" stroke-width="2.6" />
       </svg>
       <button v-for="({day,n}, i) in series" :key="day" class="point"
         :class="{ active: focused === i }" :aria-label="day + ' ' + entryCount(n)"
